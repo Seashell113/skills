@@ -18,8 +18,8 @@
    - 从明确基线创建独立 Git worktree 和专用分支，或复用用户明确指定的干净隔离 worktree；
    - 若目标目录不是 Git 仓库，停止并说明无法做 worktree 隔离，由用户确认是否指定独立拷贝目录。
 2. **核对实际可写根，防止跨目录误写**：
-   - `-C` 只决定工作目录，`workspace-write` 默认仍可能包含 `/tmp`、`$TMPDIR` 及本机 Codex 配置中的额外可写根（`sandbox_workspace_write.writable_roots`）；
-   - 若原主工作树本身位于 `/tmp` 或配置的可写根内，仅新建另一个 `/tmp` worktree 无法物理阻止写回原目录。此时应将隔离 worktree 放在独立目录之外，或先核对原工作树状态并在任务结束后复核主工作树未被改动。
+   - `-C` 只决定工作目录，`workspace-write` 默认仍可能包含临时目录（macOS/Linux 为 `/tmp`、`$TMPDIR`，Windows 为 `%TEMP%`、`%TMP%`）及本机 Codex 配置中的额外可写根（`sandbox_workspace_write.writable_roots`）；
+   - 若原主工作树本身位于上述临时目录或额外可写根内，仅在同一临时目录新建 worktree 无法物理阻止写回原目录。此时应将隔离 worktree 放在独立目录之外，或先核对原工作树状态并在任务结束后复核主工作树未被改动。
 3. **冻结任务契约与写集边界**：给 Codex 的指令必须写清四件事：
    - 目标任务、输入契约与预期改动范围；
    - 明确禁止修改的文件或模块边界（含严禁改动主工作树）；
@@ -28,6 +28,8 @@
 
 ## 三、启动命令骨架
 
+macOS / Linux：
+
 ```bash
 <CODEX_BIN> exec -s workspace-write \
   -c 'approval_policy="never"' \
@@ -35,7 +37,19 @@
   -C <隔离worktree路径> "<冻结的任务契约与验证要求>"
 ```
 
-- **不加 `--ephemeral`**，让轨迹自然落盘到 `~/.codex/sessions/`，方便用户在 Codex Desktop 侧边栏回看完整过程或 `resume` 续接。
+Windows（PowerShell）：
+
+```powershell
+$prompt = @'
+<冻结的任务契约与验证要求>
+'@
+& $CODEX_BIN exec -s workspace-write `
+  -c 'approval_policy="never"' `
+  -c 'notify=[]' `
+  -C <隔离worktree路径> $prompt
+```
+
+- **不加 `--ephemeral`**，让轨迹自然落盘到 `~/.codex/sessions/`（Windows 为 `%USERPROFILE%\.codex\sessions\`），方便用户在 Codex Desktop 侧边栏回看完整过程或 `resume` 续接。
 - 涉及复杂状态机、高难度排障修复或严密契约实现时，可追加 `-c 'model_reasoning_effort="high"'`。
 
 ## 四、主控独立验收与收口

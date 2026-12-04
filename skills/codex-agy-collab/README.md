@@ -33,8 +33,9 @@
 
 ## 前置条件与安全边界
 
-- **Codex CLI**：已安装 ChatGPT 桌面端内置 Codex CLI 或官方 `codex` CLI，并完成本人账号登录。
-- **Antigravity CLI**：已安装官方 `agy` CLI（支持官方安装器默认路径 `~/.local/bin/agy` 或 Homebrew Cask 路径），并保持桌面端本人登录态。
+- **Codex CLI**：已安装 ChatGPT 桌面端内置 Codex CLI 或官方 `codex` CLI，并完成本人账号登录（Windows 默认路径通常为 `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin\codex.exe` 或 `%APPDATA%\npm\codex.cmd`，首次在 Windows 使用沙箱可按官方指引初始化 `codex sandbox setup`）。
+- **Antigravity CLI**：已安装官方 `agy` CLI 并保持桌面端本人登录态（macOS/Linux 支持 `~/.local/bin/agy` 或 Homebrew Cask；Windows 可经 PowerShell 运行 `irm https://antigravity.google/cli/install.ps1 | iex`，默认路径 `%LOCALAPPDATA%\agy\bin\agy.exe`）。
+- **跨平台实测状态**：macOS 双向互调（`Antigravity ↔ Codex`）已在真实会话跑通；Windows（PowerShell）路径探测、多行 here-string 传参和目录切换已按官方 CLI 契约补齐，尚待 Windows 真机首轮实测反馈后微调。
 - **合规红线**：仅走官方 CLI 复用本机本人登录态。严禁提取 OAuth Token 接入第三方代理，严禁读取桌面端内部服务凭证。
 - **只读边界说明**：`codex exec -s read-only` 由 Codex 沙箱执行只读约束；`agy --mode plan --sandbox` 配合提示词约束（禁写文件、禁建 `implementation_plan.md`、防多层套娃）属于受限规划与约定型防护，严格只读目录在调用前后仍需核对 `git status` 确认无意外写入。
 

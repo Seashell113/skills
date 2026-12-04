@@ -39,14 +39,21 @@ Codex 与 Antigravity（`agy`）的轻量双工具协同底座。只封装官方
    - `codex exec -s read-only` 由 Codex CLI 沙箱执行只读限制；
    - `agy --mode plan --sandbox` 在部分环境下仍可能允许工作区或临时目录写入，且禁 artifact 与防套娃依赖提示词约束。对严格只读敏感目录调用 `agy` 前，先核对工作区基线干净（或在临时副本目录执行），调用后复查 `git status` 确认零意外写入；若环境无法满足只读前提，停止调用并向用户说明。
 
-## 三、CLI 动态探测与调用骨架
+## 三、CLI 动态探测与调用骨架（macOS / Linux / Windows）
 
-发起调用前先按顺序探测并核验实际可执行文件（`[ -x "<path>" ]`）；未找到时直接报告缺失并给出官方安装指引，不猜测未核实的路径：
+发起调用前先按当前操作系统探测并核验实际可执行文件；未找到时直接报告缺失并给出官方安装指引，不猜测未核实的路径：
 
-- **Codex CLI（`<CODEX_BIN>`）**：依次检查 `command -v codex`、`/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex`、`/opt/homebrew/bin/codex`、`/usr/local/bin/codex`。
-- **Antigravity CLI（`<AGY_BIN>`）**：依次检查 `command -v agy`、`~/.local/bin/agy`、`/opt/homebrew/bin/agy`、`/usr/local/bin/agy`。
+- **macOS / Linux（zsh / bash，用 `[ -x "<path>" ]` 核验）**：
+  - `codex`（`<CODEX_BIN>`）：依次检查 `command -v codex`、`/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex`、`/opt/homebrew/bin/codex`、`/usr/local/bin/codex`。
+  - `agy`（`<AGY_BIN>`）：依次检查 `command -v agy`、`~/.local/bin/agy`、`/opt/homebrew/bin/agy`、`/usr/local/bin/agy`。
+- **Windows（优先 PowerShell，用 `Get-Command` / `Test-Path` 核验；避免用 `cmd.exe` 单引号传参）**：
+  - `codex`（`$CODEX_BIN`）：依次检查 `(Get-Command codex -ErrorAction SilentlyContinue).Source`、`"$env:LOCALAPPDATA\Programs\OpenAI\Codex\bin\codex.exe"`、`"$env:APPDATA\npm\codex.cmd"`。
+  - `agy`（`$AGY_BIN`）：依次检查 `(Get-Command agy -ErrorAction SilentlyContinue).Source`、`"$env:LOCALAPPDATA\agy\bin\agy.exe"`、`"$env:USERPROFILE\.local\bin\agy.exe"`。
+  - Windows 下若使用旧版 Windows PowerShell 5.1，向原生 CLI 传递嵌套双引号参数（如 `-c 'approval_policy="never"'`）可能被去引号，建议优先用 PowerShell 7+ 或按本机版本对内层双引号转义；多行提示词统一先存入 here-string 变量 `$prompt = @'...'@` 再传入。
 
 ### 1. Antigravity → Codex（只读盲审 / 挑刺）
+
+macOS / Linux：
 
 ```bash
 <CODEX_BIN> exec -s read-only --ephemeral \
@@ -54,6 +61,19 @@ Codex 与 Antigravity（`agy`）的轻量双工具协同底座。只封装官方
   -c 'model_reasoning_effort="high"' \
   -c 'notify=[]' \
   -C <目标工作树> "<指令>"
+```
+
+Windows（PowerShell）：
+
+```powershell
+$prompt = @'
+<指令>
+'@
+& $CODEX_BIN exec -s read-only --ephemeral `
+  -c 'approval_policy="never"' `
+  -c 'model_reasoning_effort="high"' `
+  -c 'notify=[]' `
+  -C <目标工作树> $prompt
 ```
 
 - 严格只读场景直接从 `stdout` 回收结果，不加 `-o`；仅当用户明确要求将报告落盘时再加 `-o <报告路径>`。
@@ -64,6 +84,8 @@ Codex 与 Antigravity（`agy`）的轻量双工具协同底座。只封装官方
 
 具体前置检查、可写根核对与验收步骤见 `references/isolated-write.md`。核心命令骨架：
 
+macOS / Linux：
+
 ```bash
 <CODEX_BIN> exec -s workspace-write \
   -c 'approval_policy="never"' \
@@ -71,19 +93,49 @@ Codex 与 Antigravity（`agy`）的轻量双工具协同底座。只封装官方
   -C <预建独立worktree> "<指令>"
 ```
 
-- **不加 `--ephemeral`**，保留 `~/.codex/sessions/` 会话轨迹，便于在 Codex Desktop 回看或 `resume`。
+Windows（PowerShell）：
+
+```powershell
+$prompt = @'
+<指令>
+'@
+& $CODEX_BIN exec -s workspace-write `
+  -c 'approval_policy="never"' `
+  -c 'notify=[]' `
+  -C <预建独立worktree> $prompt
+```
+
+- **不加 `--ephemeral`**，保留 `~/.codex/sessions/`（Windows 为 `%USERPROFILE%\.codex\sessions\`）会话轨迹，便于在 Codex Desktop 回看或 `resume`。
 - 复杂算法或架构实现可按需追加 `-c 'model_reasoning_effort="high"'`。
 
 ### 3. Codex → Antigravity（受限只读盲审 / 润色）
 
-调用前显式进入已核定的目标工作树（确保读取目标仓库而非错误目录），调用结束后核对工作区无意外写入：
+调用前显式进入已核定的目标工作树（确保读取目标仓库而非错误目录），调用结束后核对工作区无意外写入。**重要运行机制**：headless `-p` 模式下 `agy` 默认仅允许读取当前工作树（及 `--add-dir <目录>` 显式加入目录）内的文件，访问工作树外路径会因无法弹窗授权而被自动拒绝（`read_file` auto-denied）。因此**不要在 `-p` 中让 `agy` 再去读取 `~/.agents/skills/` 下的规程文件**；纯文本润色直接将规则要点、上下文信封与原文内联并声明“不调用任何工具”，跨目录盲审需附带 `--add-dir <只读目录>`。
+
+macOS / Linux：
 
 ```bash
 cd <目标工作树> && <AGY_BIN> --mode plan --sandbox --model <模型ID> -p '单次非交互只读调用：直接在回复正文输出最终结果，严禁修改任何文件，严禁创建 implementation_plan.md 或任何 artifact，严禁停下等待确认，严禁再次发起跨宿主调用。
 <具体任务与上下文>'
 ```
 
-- `-p` 后必须紧跟提示词参数，且首句必须显式声明直出正文、禁写文件、禁建 artifact 与防套娃。
+Windows（PowerShell）：
+
+```powershell
+$prompt = @'
+单次非交互只读调用：直接在回复正文输出最终结果，严禁修改任何文件，严禁创建 implementation_plan.md 或任何 artifact，严禁停下等待确认，严禁再次发起跨宿主调用。
+<具体任务与上下文>
+'@
+Push-Location <目标工作树>
+try {
+  & $AGY_BIN --mode plan --sandbox --model <模型ID> -p $prompt
+} finally {
+  Pop-Location
+}
+```
+
+- `-p` 后必须紧跟提示词参数，且首句必须显式声明直出正文、禁写文件、禁建 artifact 与防套娃；纯文本润色额外声明“不调用任何工具”。
+- 注意：不要同时传入 `--disable-slash-commands`，实测该参数会使 `--mode plan` 失效。
 - 统一从 `stdout` 回收纯文本结果，由主控核验后再展示或按授权落盘。
 
 ## 四、默认模型档位参考
