@@ -35,9 +35,12 @@ Codex 与 Antigravity（`agy`）的轻量双工具协同底座。只封装官方
 1. **走官方 CLI 复用桌面登录态**：只调用官方 `codex` 与 `agy` 可执行文件。严禁提取 OAuth Token 接入第三方代理，严禁读取桌面端内部服务凭证，严禁绕过宿主权限审批。
 2. **单层互调防套娃**：任意一次任务链最多允许 **1 层** 跨宿主调用（主控 → 受控算子 → 返回结果退出）。提示词中必须明确要求受控算子禁止再次发起跨宿主调用。
 3. **沙箱提权最小化**：若当前宿主沙箱阻止访问外部二进制、登录态或网络，只对单次 CLI 调用申请必要权限，不放宽全局配置，不把提权命令与无关操作拼接。
-4. **区分强只读与约定型防护**：
+4. **区分强只读与常规受限模式**：
    - `codex exec -s read-only` 由 Codex CLI 沙箱执行只读限制；
-   - `agy --mode plan --sandbox` 在部分环境下仍可能允许工作区或临时目录写入，且禁 artifact 与防套娃依赖提示词约束。对严格只读敏感目录调用 `agy` 前，先核对工作区基线干净（或在临时副本目录执行），调用后复查 `git status` 确认零意外写入；若环境无法满足只读前提，停止调用并向用户说明。
+   - `agy --mode plan --sandbox` 在部分环境下仍可能允许工作区、临时目录或工作树外写入，禁 artifact 与防套娃依赖提示词约束，且事后 `git status` 无法提前阻止写入，也无法发现被 Git 忽略或落在工作树外的写入。
+   - 因此按风险分级执行：
+     - **常规仓库盲审 / 纯文本润色**：可使用 `agy --mode plan --sandbox` 配合提示词约束（纯文本润色要求不调用任何工具最稳妥），并在调用后抽检输出与 `git status`；
+     - **严格不可写目标目录（禁止对目标目录产生任何写入）**：启动前若无法通过宿主文件权限、只读挂载或工具权限策略在工具层硬约束禁写，**直接停止调用 `agy`**，改用 `codex exec -s read-only` 或人工审阅，不把干净工作树或事后 `git status` 当成严格只读护栏；若连 CLI 自身状态目录落盘都不可接受，直接人工审阅，不启动任何外部 Agent CLI。
 
 ## 三、CLI 动态探测与调用骨架（macOS / Linux / Windows）
 
@@ -46,10 +49,10 @@ Codex 与 Antigravity（`agy`）的轻量双工具协同底座。只封装官方
 - **macOS / Linux（zsh / bash，用 `[ -x "<path>" ]` 核验）**：
   - `codex`（`<CODEX_BIN>`）：依次检查 `command -v codex`、`/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex`、`/opt/homebrew/bin/codex`、`/usr/local/bin/codex`。
   - `agy`（`<AGY_BIN>`）：依次检查 `command -v agy`、`~/.local/bin/agy`、`/opt/homebrew/bin/agy`、`/usr/local/bin/agy`。
-- **Windows（优先 PowerShell，用 `Get-Command` / `Test-Path` 核验；避免用 `cmd.exe` 单引号传参）**：
-  - `codex`（`$CODEX_BIN`）：依次检查 `(Get-Command codex -ErrorAction SilentlyContinue).Source`、`"$env:LOCALAPPDATA\Programs\OpenAI\Codex\bin\codex.exe"`、`"$env:APPDATA\npm\codex.cmd"`。
-  - `agy`（`$AGY_BIN`）：依次检查 `(Get-Command agy -ErrorAction SilentlyContinue).Source`、`"$env:LOCALAPPDATA\agy\bin\agy.exe"`、`"$env:USERPROFILE\.local\bin\agy.exe"`。
-  - Windows 下若使用旧版 Windows PowerShell 5.1，向原生 CLI 传递嵌套双引号参数（如 `-c 'approval_policy="never"'`）可能被去引号，建议优先用 PowerShell 7+ 或按本机版本对内层双引号转义；多行提示词统一先存入 here-string 变量 `$prompt = @'...'@` 再传入。
+- **Windows（优先 PowerShell，用 `Get-Command -CommandType Application` / `Test-Path` 核验；避免用 `cmd.exe` 单引号传参）**：
+  - `codex`（`$CODEX_BIN`）：依次检查 `(Get-Command codex -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source`、`"$env:LOCALAPPDATA\Programs\OpenAI\Codex\bin\codex.exe"`（独立 CLI 安装路径）、`"$env:APPDATA\npm\codex.cmd"`（npm 全局安装路径）。若仅安装了桌面端且终端未暴露 `codex`，上述候选可能全部为空，需先按官方指引安装独立 CLI 或 npm 包。
+  - `agy`（`$AGY_BIN`）：依次检查 `(Get-Command agy -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source`、`"$env:LOCALAPPDATA\agy\bin\agy.exe"`、`"$env:USERPROFILE\.local\bin\agy.exe"`。
+  - Windows 原生参数转发说明：PowerShell 7.3+ 才默认启用新版原生参数转发，且遇到 `.cmd`（如 `codex.cmd`）时仍可能经过 `cmd.exe` 导致内嵌双引号丢失。因此 `-c` 枚举值优先传不带内层双引号的写法（如 `-c approval_policy=never`、`-c model_reasoning_effort=high`），**Codex 多行/含引号提示词统一通过 UTF-8 stdin（末尾 `-`）传入**；调用 `agy` 时若正文含复杂引号且使用旧版 PowerShell，优先在 PowerShell 7.3+ 执行或规避裸双引号。
 
 ### 1. Antigravity → Codex（只读盲审 / 挑刺）
 
@@ -57,23 +60,26 @@ macOS / Linux：
 
 ```bash
 <CODEX_BIN> exec -s read-only --ephemeral \
-  -c 'approval_policy="never"' \
-  -c 'model_reasoning_effort="high"' \
+  -c approval_policy=never \
+  -c model_reasoning_effort=high \
   -c 'notify=[]' \
   -C <目标工作树> "<指令>"
 ```
 
-Windows（PowerShell）：
+Windows（PowerShell，经 UTF-8 stdin 传正文以防 `.cmd` 吞引号）：
 
 ```powershell
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+$OutputEncoding = $utf8NoBom
+[Console]::InputEncoding = $utf8NoBom
 $prompt = @'
 <指令>
 '@
-& $CODEX_BIN exec -s read-only --ephemeral `
-  -c 'approval_policy="never"' `
-  -c 'model_reasoning_effort="high"' `
+$prompt | & $CODEX_BIN exec -s read-only --ephemeral `
+  -c approval_policy=never `
+  -c model_reasoning_effort=high `
   -c 'notify=[]' `
-  -C <目标工作树> $prompt
+  -C <目标工作树> -
 ```
 
 - 严格只读场景直接从 `stdout` 回收结果，不加 `-o`；仅当用户明确要求将报告落盘时再加 `-o <报告路径>`。
@@ -88,7 +94,7 @@ macOS / Linux：
 
 ```bash
 <CODEX_BIN> exec -s workspace-write \
-  -c 'approval_policy="never"' \
+  -c approval_policy=never \
   -c 'notify=[]' \
   -C <预建独立worktree> "<指令>"
 ```
@@ -96,21 +102,28 @@ macOS / Linux：
 Windows（PowerShell）：
 
 ```powershell
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+$OutputEncoding = $utf8NoBom
+[Console]::InputEncoding = $utf8NoBom
 $prompt = @'
 <指令>
 '@
-& $CODEX_BIN exec -s workspace-write `
-  -c 'approval_policy="never"' `
+$prompt | & $CODEX_BIN exec -s workspace-write `
+  -c approval_policy=never `
   -c 'notify=[]' `
-  -C <预建独立worktree> $prompt
+  -C <预建独立worktree> -
 ```
 
 - **不加 `--ephemeral`**，保留 `~/.codex/sessions/`（Windows 为 `%USERPROFILE%\.codex\sessions\`）会话轨迹，便于在 Codex Desktop 回看或 `resume`。
-- 复杂算法或架构实现可按需追加 `-c 'model_reasoning_effort="high"'`。
+- 复杂算法或架构实现可按需追加 `-c model_reasoning_effort=high`。
 
-### 3. Codex → Antigravity（受限只读盲审 / 润色）
+### 3. Codex → Antigravity（常规只读盲审 / 润色）
 
-调用前显式进入已核定的目标工作树（确保读取目标仓库而非错误目录），调用结束后核对工作区无意外写入。**重要运行机制**：headless `-p` 模式下 `agy` 默认仅允许读取当前工作树（及 `--add-dir <目录>` 显式加入目录）内的文件，访问工作树外路径会因无法弹窗授权而被自动拒绝（`read_file` auto-denied）。因此**不要在 `-p` 中让 `agy` 再去读取 `~/.agents/skills/` 下的规程文件**；纯文本润色直接将规则要点、上下文信封与原文内联并声明“不调用任何工具”，跨目录盲审需附带 `--add-dir <只读目录>`。
+调用前必须确保目录切换成功后再启动 `agy`（防止切目录失败而在原目录误审错误仓库）。**重要运行机制**：headless `-p` 模式下，具体哪些文件允许读取取决于本次运行模式与本机 `agy` 有效权限规则；凡命中需要交互审批却无法弹窗授权的读取（例如 `--mode plan` 下默认访问工作树外路径），都会被自动拒绝（`read_file` auto-denied），**且进程退出码仍可能为 `0`**。因此：
+
+- **不要在 `-p` 中让 `agy` 再去读取 `~/.agents/skills/` 下的规程文件**；纯文本润色直接将规则要点、上下文信封与原文内联并声明“不调用任何工具”。
+- 跨目录盲审如受当前模式或权限规则限制，可按需通过 `--add-dir <目录>` 扩展可读目录，但 `--add-dir` 会将该目录纳入工作区范围，若需只读保护必须另行落实权限约束。
+- 回收结果时**不能只看退出码为 `0`**，必须同时检查 `stdout` 与 `stderr` 是否包含 `no output produced` / `auto-denied` 等拒权提示，并核实审阅正文确实引用了目标文件证据。
 
 macOS / Linux：
 
@@ -119,14 +132,14 @@ cd <目标工作树> && <AGY_BIN> --mode plan --sandbox --model <模型ID> -p '�
 <具体任务与上下文>'
 ```
 
-Windows（PowerShell）：
+Windows（PowerShell，必须 `-LiteralPath` 加 `-ErrorAction Stop` 防止切目录失败继续执行）：
 
 ```powershell
 $prompt = @'
 单次非交互只读调用：直接在回复正文输出最终结果，严禁修改任何文件，严禁创建 implementation_plan.md 或任何 artifact，严禁停下等待确认，严禁再次发起跨宿主调用。
 <具体任务与上下文>
 '@
-Push-Location <目标工作树>
+Push-Location -LiteralPath <目标工作树> -ErrorAction Stop
 try {
   & $AGY_BIN --mode plan --sandbox --model <模型ID> -p $prompt
 } finally {
@@ -135,8 +148,8 @@ try {
 ```
 
 - `-p` 后必须紧跟提示词参数，且首句必须显式声明直出正文、禁写文件、禁建 artifact 与防套娃；纯文本润色额外声明“不调用任何工具”。
-- 注意：不要同时传入 `--disable-slash-commands`，实测该参数会使 `--mode plan` 失效。
-- 统一从 `stdout` 回收纯文本结果，由主控核验后再展示或按授权落盘。
+- 注意：不要同时传入 `--disable-slash-commands`，在已实测版本（`v1.5.22`）中该参数会触发告警并使 `--mode plan` 失效。
+- 统一检查 `stdout` / `stderr` 并核验正文证据后再展示或按授权落盘。
 
 ## 四、默认模型档位参考
 
