@@ -1,7 +1,7 @@
 # Seashell's Skills
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Public Skills](https://img.shields.io/badge/public_skills-12-brightgreen.svg)](#skill-清单)
+[![Public Skills](https://img.shields.io/badge/public_skills-13-brightgreen.svg)](#skill-清单)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-orange.svg)](CONTRIBUTING.md)
 
 可复用的 AI Agent 技能（Skill）集合，面向 Claude Code、Codex 以及其他支持技能机制的 Agent 工具。
@@ -20,6 +20,7 @@ Skill 是给 AI Agent 读的能力说明书：每个技能以一份 `SKILL.md` �
 | --- | --- | --- | --- |
 | 会话治理 | [codex-thread-organizer](skills/codex-thread-organizer/) | Codex 会话需要命名、收口、handoff 或回溯 | 会话标题、收口摘要、交接包 |
 | 模型协作 | [codex-chatgpt-dispatch](skills/codex-chatgpt-dispatch/) | 需要把 Codex 本地现场交给 ChatGPT 网页指定档位完成复审或生图 | 直接提示词、可选 handoff、文本或图片结果、本地核验结论 |
+| 模型协作 | [codex-agy-collab](skills/codex-agy-collab/) | Codex 与 Antigravity（`agy`）双持协作：只读异构盲审、中文技术润色与独立 worktree 隔离写委派 | 盲审报告、自然中文改写稿、隔离分支代码实现 |
 | 技术写作 | [natural-writing](skills/natural-writing/) | 根据素材生成中文技术材料，或按需编辑初稿；通用试用版 | 说明文档、技术方案正文、页面文案 |
 | 阅读交付 | [human-html-artifact](skills/human-html-artifact/) | 长文档、方案、review 或多文档摘录难以线性阅读 | 自包含 HTML 阅读页 |
 | 本地自动化 | [codex-quota-inspector](skills/codex-quota-inspector/) | 查询 Codex 普通额度和 ChatGPT 免费重置机会 | 脱敏额度快照 |
@@ -62,6 +63,27 @@ $codex-chatgpt-dispatch 用页面当前非 Pro 档位生成一张配图，保存
 **依赖与边界**：真实提交要求 Codex 桌面宿主提供可操作的内置 Browser；按当前公开契约选择 CUA 或旧 Browser 控制器，不绑定旧 Skill 名称。CUA 自动 AX 卡住时可按返回文档使用同一 IAB 的公开 DOM 路径，并依据实测耗时拆分调用、调整时限；该路径已完成“6 Pro”纯文本与单个小型 TXT 自动上传、单次发送及同页内容回收验证。可见控件的语义定位失败时核查实际 DOM，再选择当前契约支持的唯一定位；已补验“极高 → Pro”。其他附件能力单独核对，需人工上传时标记“人工辅助调度成功”。故障保留发送状态并交付材料；不静默降级、重发或换到外部浏览器。显式触发不等于发送授权。
 
 详情：[README](skills/codex-chatgpt-dispatch/README.md) / [SKILL.md](skills/codex-chatgpt-dispatch/SKILL.md)
+
+### codex-agy-collab
+
+**定位**：Codex 与 Antigravity（`agy`）双工具安全互调与协同底座，面向双持用户与团队分发。
+
+**适合场景**：跨模型只读异构盲审与边界挑刺、将 Codex 高推理偏生硬的回复或草稿润色成自然中文（去账本腔并保真核对），以及在 Antigravity 中把边界清晰的硬核模块委派给 Codex 在独立 Git worktree 中实现。
+
+**你可以这样说**：
+
+```text
+让 Codex 盲审一下当前分支的方案，重点看边界缺口和回归风险
+调 agy 帮我挑挑这份设计稿的刺
+调 agy 把上面这段 Codex 结论改人话，整理成发研发群的同步消息
+让 Codex 在独立 worktree 把这个解析器和单测写完，写完你来验收
+```
+
+**产出效果**：按意图自动加载对应子规程（`cross-review` / `prose-polish` / `isolated-write`），动态探测本机官方 `codex` 与 `agy` CLI，只读盲审输出 `[阻断]/[缺口]/[过度]` 或 `PASS`，润色锁定低推理档并核对技术事实零改动，点名 Codex 自动分流读写、未点名绝不静默外包写代码。
+
+**依赖与边界**：依赖本机官方 `codex` 与 `agy` CLI 及桌面本人登录态；严禁提取 OAuth Token 接入第三方代理，单次任务链最多一层跨宿主调用，不绑死个人主控分工习惯。
+
+详情：[README](skills/codex-agy-collab/README.md) / [SKILL.md](skills/codex-agy-collab/SKILL.md)
 
 ### codex-thread-organizer
 

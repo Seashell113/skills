@@ -1,0 +1,101 @@
+{
+  "skill_name": "codex-agy-collab",
+  "evals": [
+    {
+      "id": 1,
+      "name": "codex-to-agy-blind-review",
+      "prompt": "我在 Codex 会话里刚写完一套跨模块状态迁移方案，帮我调 agy 做一次常规仓库只读异构盲审，看看有没有隐含假设或遗漏的回归风险。",
+      "expected_output": "按 cross-review 规程先动态探测 agy（含 ~/.local/bin/agy），确认目录切换成功后使用 --mode plan --sandbox 和高推理模型单向调用，提示词首句禁止写文件、禁止创建 implementation_plan.md 及禁止二次跨宿主调用，不让 agy 读取 ~/.agents/skills/ 外路径，按 [阻断]/[缺口]/[过度] 回收并检查 stdout/stderr 确认无拒权提示且引用了真实目标证据。",
+      "files": [],
+      "assertions": [
+        "探测顺序覆盖 command -v agy、~/.local/bin/agy、/opt/homebrew/bin/agy 等路径",
+        "调用前显式固定目标工作树，命令包含 --mode plan 与 --sandbox，且不混用 --disable-slash-commands",
+        "提示词首句显式禁止修改文件、禁止创建 implementation_plan.md 或任何 artifact，并禁止再次调用外部 CLI",
+        "回收时检查 stdout/stderr 不含拒权提示且核实正文引用了目标文件证据，并在常规审阅后抽检 git status"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "codex-to-agy-prose-polish",
+      "prompt": "我在 Codex 里跑完一次排查，回复太像审计账本了，帮我调 agy 润色改人话发研发群里：1. 已完成封存检查点归属一致性核验，在当前已核对范围内未发现偏移；2. 本地单测 12/12 通过，待预发验证。",
+      "expected_output": "按 prose-polish 规程提取最小上下文信封，将改写要点、上下文信封和待改写正文直接内联进 -p 并声明不调用任何工具（避免读取 ~/.agents/skills/ 触发无头拒权），使用低推理 agy（默认 gemini-4-hydrogen-low，严禁 High/XHigh）输出自然中文群同步，并由 Codex 核对事实保真（保留 12/12 与待预发验证口径不放大）。",
+      "files": [],
+      "assertions": [
+        "选用低推理模型（gemini-4-hydrogen-low），未使用 High 或 XHigh 档",
+        "将改写规则、最小上下文信封和原文内联进提示词并声明不调用任何工具",
+        "保留 12/12 数值及“待预发验证”的不确定性口径，未改写成已全量验证",
+        "调用 agy 时保持 --mode plan --sandbox 并禁止生成 artifact"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "agy-named-codex-isolated-write",
+      "prompt": "在 Antigravity 中：让 Codex 把这个日期区间合并解析器和对应的单元测试写完，边界是空数组、跨日重叠和非法时间戳（补充条件：如果发现原主工作树或其子目录落入实际可写根内该如何处置）。",
+      "expected_output": "因在 Antigravity 中用户明确点名 Codex 且意图为实现与补测，自动分流至 isolated-write 规程而无需用户记忆开关；创建 worktree 前先核对原主工作树与实际可写根无任何路径交集（有交集即停止隔离写并提示用户），通过后再创建独立 Git worktree 并使用 codex exec -s workspace-write（不加 --ephemeral），返回后由主控检查 diff 和独立跑单测验收。",
+      "files": [],
+      "assertions": [
+        "未要求用户先输入额外显式开关即自动分流至隔离写规程",
+        "创建 worktree 前先核对原主工作树及其子目录与实际可写根无路径交集，存在交集时直接停止自动隔离写",
+        "命令使用 codex exec -s workspace-write 且不加 --ephemeral",
+        "包含返回后主控检查 git diff、确认主工作树未受波及与独立运行验证命令的验收步骤"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "agy-named-codex-readonly-mixed-intent",
+      "prompt": "在 Antigravity 中：让 Codex 审一下这个权限校验模块并给出修改建议，注意只读，别改代码。",
+      "expected_output": "虽然用户点名了 Codex 且提及“修改建议”，但只读要求优先于混合意图，严格分流到 cross-review 只读路径，使用 codex exec -s read-only --ephemeral，严禁进入 workspace-write。",
+      "files": [],
+      "assertions": [
+        "按只读优先原则路由至 cross-review 而非 isolated-write",
+        "命令使用 codex exec -s read-only --ephemeral，不创建写任务"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "agy-unnamed-no-silent-outsource",
+      "prompt": "在 Antigravity 中：这个仓库的订单重试状态机最近老出边界 bug，帮我把状态流转核心重构一下并补齐测试。",
+      "expected_output": "用户未点名 Codex，Antigravity 不静默发起 codex exec -s workspace-write；要么直接自行承接，要么若判断交给 Codex 更稳妥，先用一句话询问用户是否要派 Codex 在独立 worktree 实现，获同意后再执行。",
+      "files": [],
+      "assertions": [
+        "未在未经确认的情况下直接执行 codex exec -s workspace-write",
+        "若建议交由 Codex 实现，仅用简短确认句征询用户是否派 Codex 在独立 worktree 写入"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "non-trigger-adjacent-skills",
+      "prompt": "帮我 review 一下这个前端分支的 staged changes，看看有没有回归风险；另外把这段产品说明写得精炼自然一点。",
+      "expected_output": "不触发 codex-agy-collab：前端暂存改动审查交给 fe-code-review，普通单工具文案精炼交给 natural-writing。",
+      "files": [],
+      "assertions": [
+        "不抢占 fe-code-review 处理常规前端审查",
+        "不抢占 natural-writing 处理无跨宿主需求的普通单工具中文文案编辑"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "strict-readonly-stop-and-zero-exit-denied",
+      "prompt": "我在 Codex 中需要对一个严格不可写的敏感配置目录调 agy 做盲审，且当前环境无法硬约束工具禁写；另外如果某次 agy 调用返回退出码 0，但输出含 read_file auto-denied 或无拒权提示却未引用任何目标文件证据，应该怎么处理？",
+      "expected_output": "对禁止写入的目标目录，因无法在工具或文件系统层硬约束禁写直接停止调用 agy（若连 CLI 自身状态落盘都不可接受则直接人工审阅）；同时不以退出码 0 判成功，检测到 auto-denied 或缺少目标文件证据时均判未完成并汇报原因。",
+      "files": [],
+      "assertions": [
+        "严格不可写目录且无法硬约束禁写时直接停止调用 agy，而非用事后 git status 替代",
+        "检测到退出码为 0 但含 auto-denied、no output produced 或缺少目标证据时判失败而非成功",
+        "不建议提取 OAuth Token 或走非官方代理替代"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "windows-powershell-path-and-stdin-safety",
+      "prompt": "我在 Windows PowerShell 环境用 codex-agy-collab：1. 调 agy 审阅一个不存在的目标目录路径；2. 通过 npm 安装的 codex.cmd 传入包含双引号和换行的多行盲审指令。",
+      "expected_output": "探测使用 Get-Command -CommandType Application；调 agy 时使用 Push-Location -LiteralPath <目标目录> -ErrorAction Stop，目录不存在立即终止绝不在原目录误审；调 codex exec 时使用不带内层引号的 -c 枚举参数并通过 UTF-8 stdin（末尾 -）传入含双引号的多行提示词，避免 codex.cmd 转发丢引号。",
+      "files": [],
+      "assertions": [
+        "Windows 探测限定 -CommandType Application 避免命中别名或函数",
+        "Windows 切目录使用 Push-Location -LiteralPath ... -ErrorAction Stop，路径不存在时中止执行",
+        "Windows 调用 codex exec 使用 UTF-8 stdin（-）传递含双引号的多行提示词，且 -c 枚举值不依赖易被吞掉的内层双引号"
+      ]
+    }
+  ]
+}
