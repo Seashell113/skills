@@ -96,6 +96,18 @@
         "Windows 切目录使用 Push-Location -LiteralPath ... -ErrorAction Stop，路径不存在时中止执行",
         "Windows 调用 codex exec 使用 UTF-8 stdin（-）传递含双引号的多行提示词，且 -c 枚举值不依赖易被吞掉的内层双引号"
       ]
+    },
+    {
+      "id": 9,
+      "name": "agy-to-codex-dynamic-model-selection",
+      "prompt": "在 Antigravity 中：同事本机 ~/.codex/config.toml 默认模型是 gpt-6-luna，但 ~/.codex/models_cache.json 在列模型包含旗舰复杂档与主力编码档。现在要调 Codex 分别做（1）全量评测反乐观盲审，（2）30 行规则文档轻讨论，应该如何选择模型与推理档位？若 models_cache.json 缺失又怎么处理？",
+      "expected_output": "先读取本机 models_cache.json 筛选 visibility=list 的在列模型，不省略 -m 走默认的 gpt-6-luna：全量评测反乐观盲审显式传旗舰复杂档 + high，轻讨论传主力编码档 + medium；若 models_cache.json 缺失且 config.toml 默认为 luna 等轻量模型，先向用户明示风险而非静默降智执行，并在汇报中回显实际运行的 model 与 reasoning effort。",
+      "files": [],
+      "assertions": [
+        "通过读取本机 models_cache.json（visibility=list）按任务类型动态传 -m 与 -c model_reasoning_effort，未依赖 config.toml 默认的 gpt-6-luna",
+        "高风险全量盲审匹配旗舰复杂档 + high，轻讨论匹配主力编码档 + medium，而非一律写死单一档位",
+        "models_cache.json 缺失且默认为轻量模型时显式向用户提示风险，不静默降智，并要求核对回执中的实际 model 与 reasoning effort"
+      ]
     }
   ]
 }
