@@ -74,4 +74,4 @@ npx skills add . -g --skill codex-agy-collab -y
 | `evals/evals.json` | 触发分流、负触发与边界验证用例 |
 | `LICENSE` | MIT 许可证 |
 
-如官方模型 ID 随版本升级变化，只需更新 `SKILL.md` 中的模型档位表与 `references/prose-polish.md` 即可。
+如官方模型 ID 随版本升级变化，Codex 方向优先按本机 `$CODEX_HOME/models_cache.json` 在列模型动态匹配角色与推理档位（不依赖个人默认 `config.toml`），`agy` 方向按需更新 `SKILL.md` 中的模型档位表与 `references/prose-polish.md` 即可。

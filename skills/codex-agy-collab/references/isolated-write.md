@@ -28,11 +28,15 @@
 
 ## 三、启动命令骨架
 
+调用前按 `SKILL.md` 第四节读取本机 `$CODEX_HOME/models_cache.json` 动态确定 `<MODEL_SLUG>` 与 `<EFFORT>`（常规实现选主力编码档 `medium`/`high`，复杂状态机或高风险模块选旗舰复杂档 `high`；严禁在无提示情况下沿用轻量默认模型如 `luna`）：
+
 macOS / Linux：
 
 ```bash
 <CODEX_BIN> exec -s workspace-write \
+  -m <MODEL_SLUG> \
   -c approval_policy=never \
+  -c model_reasoning_effort=<EFFORT> \
   -c 'notify=[]' \
   -C <隔离worktree路径> "<冻结的任务契约与验证要求>"
 ```
@@ -47,13 +51,15 @@ $prompt = @'
 <冻结的任务契约与验证要求>
 '@
 $prompt | & $CODEX_BIN exec -s workspace-write `
+  -m <MODEL_SLUG> `
   -c approval_policy=never `
+  -c model_reasoning_effort=<EFFORT> `
   -c 'notify=[]' `
   -C <隔离worktree路径> -
 ```
 
 - **不加 `--ephemeral`**，让轨迹自然落盘到 `~/.codex/sessions/`（Windows 为 `%USERPROFILE%\.codex\sessions\`），方便用户在 Codex Desktop 侧边栏回看完整过程或 `resume` 续接。
-- 涉及复杂状态机、高难度排障修复或严密契约实现时，可追加 `-c model_reasoning_effort=high`。
+- 回收时核对启动头实际打印的 `model` 与 `reasoning effort`，确保未发生静默降级。
 
 ## 四、主控独立验收与收口
 

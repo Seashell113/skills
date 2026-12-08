@@ -56,12 +56,15 @@ Codex 与 Antigravity（`agy`）的轻量双工具协同底座。只封装官方
 
 ### 1. Antigravity → Codex（只读盲审 / 挑刺）
 
+调用前先按第四节从本机 Codex 模型清单动态确定 `<MODEL_SLUG>` 与 `<EFFORT>`（不依赖本机默认 `config.toml`，防止他人环境默认落到轻量模型）。
+
 macOS / Linux：
 
 ```bash
 <CODEX_BIN> exec -s read-only --ephemeral \
+  -m <MODEL_SLUG> \
   -c approval_policy=never \
-  -c model_reasoning_effort=high \
+  -c model_reasoning_effort=<EFFORT> \
   -c 'notify=[]' \
   -C <目标工作树> "<指令>"
 ```
@@ -76,8 +79,9 @@ $prompt = @'
 <指令>
 '@
 $prompt | & $CODEX_BIN exec -s read-only --ephemeral `
+  -m <MODEL_SLUG> `
   -c approval_policy=never `
-  -c model_reasoning_effort=high `
+  -c model_reasoning_effort=<EFFORT> `
   -c 'notify=[]' `
   -C <目标工作树> -
 ```
@@ -88,13 +92,15 @@ $prompt | & $CODEX_BIN exec -s read-only --ephemeral `
 
 ### 2. Antigravity → Codex（独立 worktree 隔离写）
 
-具体前置检查、可写根核对与验收步骤见 `references/isolated-write.md`。核心命令骨架：
+具体前置检查、可写根核对与验收步骤见 `references/isolated-write.md`；`<MODEL_SLUG>` 与 `<EFFORT>` 按第四节动态选型。核心命令骨架：
 
 macOS / Linux：
 
 ```bash
 <CODEX_BIN> exec -s workspace-write \
+  -m <MODEL_SLUG> \
   -c approval_policy=never \
+  -c model_reasoning_effort=<EFFORT> \
   -c 'notify=[]' \
   -C <预建独立worktree> "<指令>"
 ```
@@ -109,13 +115,15 @@ $prompt = @'
 <指令>
 '@
 $prompt | & $CODEX_BIN exec -s workspace-write `
+  -m <MODEL_SLUG> `
   -c approval_policy=never `
+  -c model_reasoning_effort=<EFFORT> `
   -c 'notify=[]' `
   -C <预建独立worktree> -
 ```
 
 - **不加 `--ephemeral`**，保留 `~/.codex/sessions/`（Windows 为 `%USERPROFILE%\.codex\sessions\`）会话轨迹，便于在 Codex Desktop 回看或 `resume`。
-- 复杂算法或架构实现可按需追加 `-c model_reasoning_effort=high`。
+- 常规实现用主力编码档（`medium`/`high`），复杂状态机或高风险跨模块实现切换至旗舰能力档 + `high`。
 
 ### 3. Codex → Antigravity（常规只读盲审 / 润色）
 
@@ -151,18 +159,35 @@ try {
 - 注意：不要同时传入 `--disable-slash-commands`，在已实测版本（`v1.5.22`）中该参数会触发告警并使 `--mode plan` 失效。
 - 统一检查 `stdout` / `stderr` 并核验正文证据后再展示或按授权落盘。
 
-## 四、默认模型档位参考
+## 四、按任务动态选型与默认模型档位
 
-模型 ID 可能随宿主版本迭代；若指定模型报不可用，先检查本机可用模型列表并向用户说明，不静默换成错误推理强度。
+### 1. `Antigravity → Codex` 动态选型（严禁盲目依赖本机默认模型）
 
-| 场景 | 方向 | 默认模型 / 强度 | 说明 |
-| --- | --- | --- | --- |
-| 异构盲审、边界挑刺 | `Antigravity → Codex` | `model_reasoning_effort="high"` | 走只读 `codex exec` |
-| 异构盲审、反方复核 | `Codex → Antigravity` | `gemini-4-carbon-high` | 高推理，走 `--mode plan --sandbox` |
-| 日常文本润色、改人话 | `Codex → Antigravity` | `gemini-4-hydrogen-low`（超 150 行跨段重组用 `medium`） | **严禁开启 High / XHigh** |
-| 显式精修定稿 | `Codex → Antigravity` | `gemini-4-carbon-low`（长文 `medium`） | 仅用户明确要求精修或点名 Carbon 时选用 |
-| 显式叙事备选 | `Codex → Antigravity` | `claude-sonnet-5-5-low`（长文 `medium`） | 仅用户明确点名 Sonnet 时选用 |
-| 独立 worktree 隔离写 | `Antigravity → Codex` | Codex 默认主力模型（复杂逻辑加 `high`） | 走预建隔离 worktree |
+不同用户的 `~/.codex/config.toml` 可能未配置或默认停留在轻量档（如 `luna` / 旧版模型），直接省略 `-m` 会在高风险任务中静默降智；反过来全部锁死单一 `high` 档也会造成轻量任务浪费。调用 `codex exec` 前按以下 3 步动态选型（用户显式指定模型或档位时优先服从）：
+
+1. **读取本机可用模型清单**：读取 `$CODEX_HOME/models_cache.json`（默认 macOS/Linux 为 `~/.codex/models_cache.json`，Windows 为 `%USERPROFILE%\.codex\models_cache.json`），仅筛选 `visibility == "list"` 的在列模型，按 `priority`、`description` 与 `supported_reasoning_levels` 识别以下四类角色（不把具体版本号写死进调用习惯）：
+   - **旗舰复杂档**（`description` 标明 `most capable` / `complex coding`，如当前 `gpt-6.2-astra` 家族）；
+   - **主力编码档**（`description` 标明 `go-to model for coding`，如当前 `gpt-6.2-sol` 家族）；
+   - **视觉/操作特长档**（`description` 标明 `visual understanding` / `computer use`，如当前 `gpt-6.1-terra` 家族；缺失时回退旗舰或主力档）；
+   - **轻量快速档**（`description` 标明 `easier tasks` / `affordable`，如当前 `gpt-6-luna` 家族；**严禁用于架构盲审、复杂编码或验收裁决**）。
+2. **按任务类型显式传入 `-m <MODEL_SLUG>` 与 `-c model_reasoning_effort=<EFFORT>`**（见下表）。
+3. **无缓存兜底与实际模型核验**：若本机不存在或无法读取 `models_cache.json`，先检查 `config.toml` 的 `model` 字段；若发现默认模型为轻量档（如 `luna`）或已过时旧版且当前属于盲审/核心实现任务，必须先向用户明示风险，不得静默降智执行。每次执行后核对 `codex exec` 启动头打印的 `model` 与 `reasoning effort`，向用户汇报时附注实际运行的模型与档位（若发生回退或降级须显式说明）。
+
+### 2. 双向任务档位对照表
+
+模型 ID 可能随宿主版本迭代；若指定模型报不可用，先核对本机可用模型列表并向用户说明，不静默换成错误能力水位或推理强度。
+
+| 场景 | 方向 | 推荐模型角色 / ID | 推理强度 | 说明 |
+| --- | --- | --- | --- | --- |
+| 高风险架构裁决、全量 diff/评测反乐观盲审 | `Antigravity → Codex` | Codex 旗舰复杂档（如 `gpt-6.2-astra`） | `high`（极难按需 `xhigh`） | 显式传 `-m` 与 `effort`，不依赖默认配置 |
+| 常规只读盲审、局部挑刺、方案讨论 | `Antigravity → Codex` | Codex 主力编码档（如 `gpt-6.2-sol`） | 常规审查 `high` / 短文规则讨论 `medium` | 兼顾深度与耗时 |
+| 独立 worktree 隔离写（常规 / 复杂核心） | `Antigravity → Codex` | 常规用主力编码档；复杂状态机用旗舰复杂档 | 常规 `medium`~`high` / 复杂 `high` | 走预建隔离 worktree，严禁落到轻量档 |
+| 截图视觉、UI 走查或浏览器相关审查 | `Antigravity → Codex` | Codex 视觉特长档（如 `gpt-6.1-terra`）或旗舰档 | `medium`~`high` | 视本机在列模型择优 |
+| 纯轻量机械核查 / 简单格式检查 | `Antigravity → Codex` | Codex 轻量快速档（如 `gpt-6-luna`） | `low`~`medium` | 仅限低风险简单任务 |
+| 异构盲审、反方复核 | `Codex → Antigravity` | `gemini-4-carbon-high` | 高推理 | 走 `--mode plan --sandbox` |
+| 日常文本润色、改人话 | `Codex → Antigravity` | `gemini-4-hydrogen-low`（超 150 行跨段重组用 `medium`） | 低/中推理 | **严禁开启 High / XHigh** |
+| 显式精修定稿 | `Codex → Antigravity` | `gemini-4-carbon-low`（长文 `medium`） | 低/中推理 | 仅用户明确要求精修或点名 Carbon 时选用 |
+| 显式叙事备选 | `Codex → Antigravity` | `claude-sonnet-5-5-low`（长文 `medium`） | 低/中推理 | 仅用户明确点名 Sonnet 时选用 |
 
 ## 五、失败与异常处理
 
