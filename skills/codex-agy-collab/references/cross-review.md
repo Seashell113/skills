@@ -16,7 +16,7 @@
 
 ## 二、最小盲审提示词模板
 
-根据方向套入 `SKILL.md` 中的只读命令骨架（`Antigravity → Codex` 方向按 `SKILL.md` 第四节读取本机 `models_cache.json` 动态传 `-m` 与 `model_reasoning_effort`，高风险全量盲审选旗舰复杂档 + `high`，常规挑刺或轻讨论选主力编码档 + `high`/`medium`，回收时核对实际运行的模型与档位）：
+根据方向套入 `SKILL.md` 中的只读命令骨架（`Antigravity → Codex` 方向按 `SKILL.md` 第四节读取本机 `models_cache.json` 动态传 `-m` 与 `model_reasoning_effort`：高风险全量盲审参考旗舰复杂档 + `high`，常规挑刺、轻讨论或多文档调研抽取参考主力编码档 + `high`/`medium`，大体积语料按输入开销与中间摘要失真风险权衡是否预筛或直读，回收时核对实际运行的模型与档位）：
 
 ```text
 请对 <事项/改动> 做一次独立只读盲审，不修改任何文件，不创建 artifact，不再次调用外部 Agent CLI。

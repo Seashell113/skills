@@ -23,7 +23,7 @@ Codex 与 Antigravity（`agy`）的轻量双工具协同底座。只封装官方
 
 | 用户意图 | 执行路由与前置条件 | 需读取的规程 |
 | --- | --- | --- |
-| 明确要求另一侧模型做方案复核、异构盲审、边界挑刺或交叉排障 | 双向只读互调（默认） | `references/cross-review.md` |
+| 明确要求另一侧模型做方案复核、异构盲审、边界挑刺、交叉排障或多文档只读调研抽取 | 双向只读互调（默认） | `references/cross-review.md` |
 | 在 Codex 中需借 `agy`/Gemini 去账本腔改人话，或显式要求按本 Skill 润色回复、群同步、PR 说明 | Antigravity 内直接改写；Codex 内单向调低推理 `agy` | `references/prose-polish.md` |
 | 在 Antigravity 中**已点名 Codex** 且意图为编码、实现模块、重构或补单测 | 自动分流为独立 worktree 隔离写，无需记忆额外开关；**只读要求永远优先于混合意图**（如“让 Codex 审一下并给出修改方案，只读”仍走盲审） | `references/isolated-write.md` |
 | 在 Antigravity 中**未点名 Codex** 的编码任务 | **严禁静默外包写代码**；仅当判断某块边界清晰的硬核逻辑交给 Codex 更稳妥时，先用一句话征询用户同意，确认后再拉起 | `references/isolated-write.md` |
@@ -181,6 +181,7 @@ try {
 | --- | --- | --- | --- | --- |
 | 高风险架构裁决、全量 diff/评测反乐观盲审 | `Antigravity → Codex` | Codex 旗舰复杂档（如 `gpt-6.2-astra`） | `high`（极难按需 `xhigh`） | 显式传 `-m` 与 `effort`，不依赖默认配置 |
 | 常规只读盲审、局部挑刺、方案讨论 | `Antigravity → Codex` | Codex 主力编码档（如 `gpt-6.2-sol`） | 常规审查 `high` / 短文规则讨论 `medium` | 兼顾深度与耗时 |
+| 多文档调研、批量资料抽取与归纳 | `Antigravity → Codex` | Codex 主力编码档（如 `gpt-6.2-sol`） | `medium`（含深度去魅或复杂归纳可 `high`） | 默认参考档；按输入体量与摘要失真风险权衡，不硬锁上限 |
 | 独立 worktree 隔离写（常规 / 复杂核心） | `Antigravity → Codex` | 常规用主力编码档；复杂状态机用旗舰复杂档 | 常规 `medium`~`high` / 复杂 `high` | 走预建隔离 worktree，严禁落到轻量档 |
 | 截图视觉、UI 走查或浏览器相关审查 | `Antigravity → Codex` | Codex 视觉特长档（如 `gpt-6.1-terra`）或旗舰档 | `medium`~`high` | 视本机在列模型择优 |
 | 纯轻量机械核查 / 简单格式检查 | `Antigravity → Codex` | Codex 轻量快速档（如 `gpt-6-luna`） | `low`~`medium` | 仅限低风险简单任务 |
@@ -188,6 +189,8 @@ try {
 | 日常文本润色、改人话 | `Codex → Antigravity` | `gemini-4-hydrogen-low`（超 150 行跨段重组用 `medium`） | 低/中推理 | **严禁开启 High / XHigh** |
 | 显式精修定稿 | `Codex → Antigravity` | `gemini-4-carbon-low`（长文 `medium`） | 低/中推理 | 仅用户明确要求精修或点名 Carbon 时选用 |
 | 显式叙事备选 | `Codex → Antigravity` | `claude-sonnet-5-5-low`（长文 `medium`） | 低/中推理 | 仅用户明确点名 Sonnet 时选用 |
+
+- **大体积语料与混合任务的选型权衡（参考，非硬锁）**：表内档位为默认参考坐标。当任务同时包含“大吞吐原始语料/长文检索抽取”与“去魅挑刺/方案判断”时，避免仅因尾步带审阅性质就惯性直上旗舰复杂档粗读全量原文；常规大语料优先通过本地脚本预筛或交主力编码档（如 `gpt-6.2-sol`）处理，兼顾吞吐耗时与额度开销。若跨文档隐含矛盾咬合极深、先做中间摘要容易丢失关键边界或分母细节（或额度充裕且追求单次零折损深读），再按需选用旗舰复杂档直读原文。
 
 ## 五、失败与异常处理
 
