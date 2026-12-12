@@ -23,12 +23,12 @@
 3. **冻结任务契约与写集边界**：给 Codex 的指令必须写清四件事：
    - 目标任务、输入契约与预期改动范围；
    - 明确禁止修改的文件或模块边界（含严禁改动主工作树）；
-   - 完成后必须在隔离 worktree 内执行的验证命令（单测、lint、typecheck 或最小复现）；
+   - 完成后必须在隔离 worktree 内执行的验证命令（包括适用的历史回归、已知失败样本或最小复现）；
    - 明确禁止 `git push`、删除分支、改写主分支历史或再次调用其他 Agent CLI。
 
 ## 三、启动命令骨架
 
-调用前按 `SKILL.md` 第四节读取本机 `$CODEX_HOME/models_cache.json` 动态确定 `<MODEL_SLUG>` 与 `<EFFORT>`（常规实现选主力编码档 `medium`/`high`，复杂状态机或高风险模块选旗舰复杂档 `high`；严禁在无提示情况下沿用轻量默认模型如 `luna`）：
+按 `SKILL.md` 第四节核实在列模型与支持档位，显式传入 `<MODEL_SLUG>` 和 `<EFFORT>`。
 
 macOS / Linux：
 
@@ -59,7 +59,7 @@ $prompt | & $CODEX_BIN exec -s workspace-write `
 ```
 
 - **不加 `--ephemeral`**，让轨迹自然落盘到 `~/.codex/sessions/`（Windows 为 `%USERPROFILE%\.codex\sessions\`），方便用户在 Codex Desktop 侧边栏回看完整过程或 `resume` 续接。
-- 回收时核对启动头实际打印的 `model` 与 `reasoning effort`，确保未发生静默降级。
+- 回收时按 `SKILL.md` 第四节核对实际运行的模型与档位。
 
 ## 四、主控独立验收与收口
 

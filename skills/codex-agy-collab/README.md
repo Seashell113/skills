@@ -6,7 +6,7 @@
 
 `codex-agy-collab` 把 Codex 和 Antigravity 之间最容易踩坑的跨 CLI 互调、模型档位和防写边界收口成一个薄能力底座，覆盖三类高频场景：
 
-1. **双向只读异构盲审与挑刺**：Codex 调受限只读 `agy`（Gemini 高推理）或 Antigravity 调只读 `codex exec`（GPT 高推理），基于冻结 commit/diff 和源真相独立找 `[阻断]/[缺口]/[过度]`。
+1. **双向只读异构盲审与挑刺**：Codex 调受限只读 `agy`（Gemini 高推理）或 Antigravity 调只读 `codex exec`（按任务选档），基于冻结 commit/diff 和源真相独立找 `[阻断]/[缺口]/[过度]`。
 2. **双持场景下的中文技术润色**：把 Codex 高推理偏“审计账本腔”的回复、方案草稿、PR 说明或群同步改成自然直白的中文（Codex 内自动提取最小上下文信封调低推理 `agy`，Antigravity 内直接改写，并保留技术事实零改动底线）。
 3. **独立 worktree 隔离写任务（`Antigravity → Codex`）**：在 Antigravity 中点名 Codex 时按意图自动分流只读审查或隔离写（只读要求优先于混合意图）；未点名 Codex 时不静默外包，Antigravity 若判断某块硬核逻辑适合 Codex，会先一句话征求你的确认再拉起。
 
@@ -74,4 +74,4 @@ npx skills add . -g --skill codex-agy-collab -y
 | `evals/evals.json` | 触发分流、负触发与边界验证用例 |
 | `LICENSE` | MIT 许可证 |
 
-如官方模型 ID 随版本升级变化，Codex 方向优先按本机 `$CODEX_HOME/models_cache.json` 在列模型动态匹配角色与推理档位（不依赖个人默认 `config.toml`），`agy` 方向按需更新 `SKILL.md` 中的模型档位表与 `references/prose-polish.md` 即可。
+双向调用的模型选择见 [SKILL.md 第四节](SKILL.md)。通用 Codex 任务优先选当前清单中可用的 6.3 Astra，按任务难度和验收条件选档。用户指定优先。AGY 盲审与中文润色分别选型。

@@ -20,7 +20,7 @@ Skill 是给 AI Agent 读的能力说明书：每个技能以一份 `SKILL.md` �
 | --- | --- | --- | --- |
 | 会话治理 | [codex-thread-organizer](skills/codex-thread-organizer/) | Codex 会话需要命名、收口、handoff 或回溯 | 会话标题、收口摘要、交接包 |
 | 模型协作 | [codex-chatgpt-dispatch](skills/codex-chatgpt-dispatch/) | 需要把 Codex 本地现场交给 ChatGPT 网页指定档位完成复审或生图 | 直接提示词、可选 handoff、文本或图片结果、本地核验结论 |
-| 模型协作 | [codex-agy-collab](skills/codex-agy-collab/) | Codex 与 Antigravity（`agy`）双持协作：只读异构盲审、中文技术润色与独立 worktree 隔离写委派 | 盲审报告、自然中文改写稿、隔离分支代码实现 |
+| 模型协作 | [codex-agy-collab](skills/codex-agy-collab/) | Codex 与 Antigravity（`agy`）按任务选模型和推理档位，支持只读调研与盲审、中文技术润色和独立 worktree 开发 | 附出处的调研结果、盲审报告、中文改写稿、隔离分支代码实现 |
 | 技术写作 | [natural-writing](skills/natural-writing/) | 根据素材生成中文技术材料，或按需编辑初稿；通用试用版 | 说明文档、技术方案正文、页面文案 |
 | 阅读交付 | [human-html-artifact](skills/human-html-artifact/) | 长文档、方案、review 或多文档摘录难以线性阅读 | 自包含 HTML 阅读页 |
 | 本地自动化 | [codex-quota-inspector](skills/codex-quota-inspector/) | 查询 Codex 普通额度和 ChatGPT 免费重置机会 | 脱敏额度快照 |
@@ -66,7 +66,7 @@ $codex-chatgpt-dispatch 用页面当前非 Pro 档位生成一张配图，保存
 
 ### codex-agy-collab
 
-**定位**：Codex 与 Antigravity（`agy`）双工具安全互调与协同底座，面向双持用户与团队分发。
+Codex 与 Antigravity（`agy`）互相委派任务时，优先遵循用户指定的模型和档位。未指定时，Antigravity 委派通用任务给 Codex 会优先选用当前可用的 6.3 Astra，按任务选档并核对实际调用回执。
 
 **适合场景**：跨模型只读异构盲审与边界挑刺、将 Codex 高推理偏生硬的回复或草稿润色成自然中文（去账本腔并保真核对），以及在 Antigravity 中把边界清晰的硬核模块委派给 Codex 在独立 Git worktree 中实现。
 
@@ -74,12 +74,13 @@ $codex-chatgpt-dispatch 用页面当前非 Pro 档位生成一张配图，保存
 
 ```text
 让 Codex 盲审一下当前分支的方案，重点看边界缺口和回归风险
+让 Codex 只读核对这批文档的指标口径，保留出处，单列相互矛盾的地方
 调 agy 帮我挑挑这份设计稿的刺
 调 agy 把上面这段 Codex 结论改人话，整理成发研发群的同步消息
 让 Codex 在独立 worktree 把这个解析器和单测写完，写完你来验收
 ```
 
-**产出效果**：按意图自动加载对应子规程（`cross-review` / `prose-polish` / `isolated-write`），动态探测本机官方 `codex` 与 `agy` CLI，只读盲审输出 `[阻断]/[缺口]/[过度]` 或 `PASS`，润色锁定低推理档并核对技术事实零改动，点名 Codex 自动分流读写、未点名绝不静默外包写代码。
+只读盲审输出 `[阻断]/[缺口]/[过度]` 或 `PASS`，中文润色单独选档并复核技术事实。在 Antigravity 中点名 Codex 时按意图区分只读和隔离写入，未点名时先征得同意再委派编码。
 
 **依赖与边界**：依赖本机官方 `codex` 与 `agy` CLI 及桌面本人登录态；严禁提取 OAuth Token 接入第三方代理，单次任务链最多一层跨宿主调用，不绑死个人主控分工习惯。
 
