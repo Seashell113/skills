@@ -7,7 +7,7 @@
 `codex-agy-collab` 把 Codex 和 Antigravity 之间最容易踩坑的跨 CLI 互调、模型档位和防写边界收口成一个薄能力底座，覆盖三类高频场景：
 
 1. **双向只读异构盲审与挑刺**：Codex 调受限只读 `agy`（Gemini 高推理）或 Antigravity 调只读 `codex exec`（按任务选档），基于冻结 commit/diff 和源真相独立找 `[阻断]/[缺口]/[过度]`。
-2. **双持场景下的中文技术润色**：把 Codex 高推理偏“审计账本腔”的回复、方案草稿、PR 说明或群同步改成自然直白的中文（Codex 内自动提取最小上下文信封调低推理 `agy`，Antigravity 内直接改写，并保留技术事实零改动底线）。
+2. **双持场景下的中文技术润色与理解转写**：提供两种按需可选策略——短文/群同步/PR 说明做**保真润色**（Codex 提取最小上下文信封调低推理 `agy` 去账本腔）；长底账/多线复盘可选**理解转写/决策重构**（Codex 交完整硬底账与逆转条件、`agy` 按读者视角重组主线并下沉明细、原主控反查事实防脑补与结论放大）。
 3. **独立 worktree 隔离写任务（`Antigravity → Codex`）**：在 Antigravity 中点名 Codex 时按意图自动分流只读审查或隔离写（只读要求优先于混合意图）；未点名 Codex 时不静默外包，Antigravity 若判断某块硬核逻辑适合 Codex，会先一句话征求你的确认再拉起。
 
 它**不绑死个人工作流**：平时以 Codex 还是 Antigravity 为主控、怎么切窗口、怎么分配配额，完全由每个人按习惯打磨。
@@ -19,7 +19,7 @@
 | 长时交互开发（>30 分钟）、需中途盯盘纠偏 | **人切窗口 + 共享 Git 分支** | 保留各自桌面 Harness 的线程、worktree 和交互体验，不强行 CLI 套壳 |
 | 常规单路径小改动、普通自检 | **当前宿主直接完成** | 不必消耗双端配额 |
 | 架构选型、跨模块契约、复杂排障、大改动合入前 | **本 Skill 只读异构盲审** | 低摩擦引入异构模型冷读源真相，暴露盲区 |
-| Codex 写完技术结论 / 方案 / 群消息太拗口 | **本 Skill 中文润色** | 借 Gemini 中文表达优势去账本腔，Codex 负责核对事实不失真 |
+| Codex 写完技术结论 / 长底账太拗口难读 | **本 Skill 中文润色或理解转写** | 短文保真润色；长底账可选由 Codex 交硬底账、`agy` 重构可读主线并由原主控反查关键前提 |
 | Antigravity 规划清晰后的 5～20 分钟硬核模块实现 | **本 Skill 隔离 worktree 委派 Codex** | 写集与主工作树隔离，保留 Codex 会话可回看，主控独立跑测试验收 |
 
 ## 你可以这样说
@@ -69,7 +69,7 @@ npx skills add . -g --skill codex-agy-collab -y
 | --- | --- |
 | `SKILL.md` | 意图分流、动态路径探测、安全边界、CLI 骨架与默认模型档位 |
 | `references/cross-review.md` | 异构只读盲审协议（基线冻结、源真相先行、标签与本地裁决） |
-| `references/prose-polish.md` | 上下文感知中文技术润色规程（低推理锁档、上下文信封、事实保真） |
+| `references/prose-polish.md` | 上下文感知中文技术润色与理解转写规程（保真润色 / 决策重构双模式与防幻觉反查） |
 | `references/isolated-write.md` | `Antigravity → Codex` 独立 worktree 隔离写、可写根核对与主控验收规程 |
 | `evals/evals.json` | 触发分流、负触发与边界验证用例 |
 | `LICENSE` | MIT 许可证 |

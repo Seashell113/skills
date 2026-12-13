@@ -2,7 +2,7 @@
 name: codex-agy-collab
 description: |-
   Codex 与 Antigravity（agy）双工具安全互调与协同底座：覆盖双向只读异构盲审与挑刺、
-  双持场景下的中文技术文本润色（在 Codex 中调低推理 agy 把生硬高推理输出改写为自然中文，或在 Antigravity 中按同套去账本腔规则改写），
+  双持场景下的中文技术文本润色与理解转写（在 Codex 中调 agy 把生硬高推理输出改为自然中文或按决策视角重构长底账，或在 Antigravity 中按同套规则改写并反查事实），
   以及 Antigravity 向 Codex 委派独立 worktree 隔离写任务。
   当用户说“让 Codex / agy / Antigravity 盲审、复核、挑刺、查缺口”、
   “让 Codex 写这块逻辑或补单测”、“调 agy 润色、把 Codex 回复改人话、去账本腔、润色发群里”，
@@ -24,7 +24,7 @@ Codex 与 Antigravity（`agy`）的轻量双工具协同底座。只封装官方
 | 用户意图 | 执行路由与前置条件 | 需读取的规程 |
 | --- | --- | --- |
 | 明确要求另一侧模型做方案复核、异构盲审、边界挑刺、交叉排障或多文档只读调研抽取 | 双向只读互调（默认） | `references/cross-review.md` |
-| 在 Codex 中需借 `agy`/Gemini 去账本腔改人话，或显式要求按本 Skill 润色回复、群同步、PR 说明 | Antigravity 内直接改写；Codex 内单向调低推理 `agy` | `references/prose-polish.md` |
+| 在 Codex 中需借 `agy`/Gemini 去账本腔改人话，或将长底账/多线调研转写为决策阅读材料 | Antigravity 内直接处理；Codex 内单向调 `agy`（可选保真润色或理解转写模式）并反查事实 | `references/prose-polish.md` |
 | 在 Antigravity 中**已点名 Codex** 且意图为编码、实现模块、重构或补单测 | 自动分流为独立 worktree 隔离写，无需记忆额外开关；**只读要求永远优先于混合意图**（如“让 Codex 审一下并给出修改方案，只读”仍走盲审） | `references/isolated-write.md` |
 | 在 Antigravity 中**未点名 Codex** 的编码任务 | **严禁静默外包写代码**；仅当判断某块边界清晰的硬核逻辑交给 Codex 更稳妥时，先用一句话征询用户同意，确认后再拉起 | `references/isolated-write.md` |
 
@@ -188,7 +188,7 @@ try {
 按当前可用清单核对模型的完整 ID，清单缺失或过期时用 `agy models` 刷新，再显式传 `--model`。用户已点名的组合不可用时说明情况，不擅自替换。
 
 - 异构盲审、反方复核可用 `gemini-4-neon-high` 或 `gemini-4-carbon-high`。按任务和当前可用性选一位，通常无需双跑。按第三节检查拒权提示和正文证据。
-- 中文润色按 `references/prose-polish.md` 选低、中推理档，保留用户指定的精修与叙事分工。不要套用盲审档位。
+- 中文加工按 `references/prose-polish.md` 区分两类可选策略：短文与常规回复做保真润色选低、中推理档；长底账理解转写可按体量选对应理解档并由原主控反查关键前提，避免套用盲审流程。
 
 ## 五、失败与异常处理
 
