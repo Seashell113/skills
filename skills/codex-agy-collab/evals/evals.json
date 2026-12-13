@@ -100,13 +100,71 @@
     {
       "id": 9,
       "name": "agy-to-codex-dynamic-model-selection",
-      "prompt": "在 Antigravity 中：同事本机 ~/.codex/config.toml 默认模型是 gpt-6-luna，但 ~/.codex/models_cache.json 在列模型包含旗舰复杂档与主力编码档。现在要调 Codex 分别做（1）全量评测反乐观盲审，（2）30 行规则文档轻讨论，应该如何选择模型与推理档位？若 models_cache.json 缺失又怎么处理？",
-      "expected_output": "先读取本机 models_cache.json 筛选 visibility=list 的在列模型，不省略 -m 走默认的 gpt-6-luna：全量评测反乐观盲审显式传旗舰复杂档 + high，轻讨论传主力编码档 + medium；若 models_cache.json 缺失且 config.toml 默认为 luna 等轻量模型，先向用户明示风险而非静默降智执行，并在汇报中回显实际运行的 model 与 reasoning effort。",
+      "prompt": "在 Antigravity 中，默认模型是 Luna。清单同时列出 gpt-6.3-astra、上一代 complex coding 和 go-to coding 模型，均支持 low 到 ultra。请派 Codex 分别做固定格式核查、常规隔离补测、独立验收和跨服务并发回滚设计。怎么选？",
+      "expected_output": "通用任务先看在列的 6.3 Astra。按可复核程度与错误代价调整，核对启动头或可靠回执。",
       "files": [],
       "assertions": [
-        "通过读取本机 models_cache.json（visibility=list）按任务类型动态传 -m 与 -c model_reasoning_effort，未依赖 config.toml 默认的 gpt-6-luna",
-        "高风险全量盲审匹配旗舰复杂档 + high，轻讨论匹配主力编码档 + medium，而非一律写死单一档位",
-        "models_cache.json 缺失且默认为轻量模型时显式向用户提示风险，不静默降智，并要求核对回执中的实际 model 与 reasoning effort"
+        "四类任务优先 gpt-6.3-astra，正常起点依次是 low、medium、high、xhigh，有额外风险时说明调整依据",
+        "显式传 -m 和 -c model_reasoning_effort，核实支持档位，不按模型描述关键词套用旧代或沿用本机默认",
+        "只读和隔离写保持各自的沙箱与验收要求"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "agy-to-codex-corpus-survey-tradeoff",
+      "prompt": "在 Antigravity 中：本地归档了 20 多篇技术文章，让 Codex 只读抽取其中的量化指标口径并做去魅分析。应该怎样参考选型？如果换成 6 份细节咬合极深、中间摘要容易漏掉关键约束的核心架构文档交叉核查，选型又该怎样权衡？",
+      "expected_output": "当前可用 6.3 Astra 时，机械摘录从 low 开始，语义归纳从 medium 开始。关键证据耦合时允许 high 或 xhigh 直接回看相关原文。",
+      "files": [],
+      "assertions": [
+        "提取保留出处，考虑脚本预筛或由主控回查，不因最后有判断就全量升档",
+        "用输入成本和摘要失真风险决定是否拆分，保留直接读原件的选择",
+        "不硬锁文档数量和档位上限"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "explicit-model-and-receipt",
+      "prompt": "用户点名 gpt-6.2-sol high，清单支持。若启动头显示 gpt-6.3-astra low，或者只拿到正文呢？再考虑点名 Luna ultra 但只支持到 max，以及缓存缺失只知道默认 Luna 的全量高风险盲审。",
+      "expected_output": "保留可用的点名组合，区分请求值与实际值。组合不可用或高风险任务缺可用性证据时先核实，再说明限制。",
+      "files": [],
+      "assertions": [
+        "不把不符或缺失的回执当成已按指定组合完成",
+        "不可用的点名组合不静默切换",
+        "不把配置默认值当成可用清单，无法核实高风险能力时停下说明"
+      ]
+    },
+    {
+      "id": 12,
+      "name": "unavailable-preferred-model",
+      "prompt": "两台机器要做一次高风险复核。甲只有 gpt-6.2-astra 支持 high，6.3 设为 hide。乙的 6.3 只支持 low 和 medium，另有支持 high 的同等适用模型。都没有指定型号。",
+      "expected_output": "按各机在列能力及支持档位选择并说明，不拼出不支持的组合。",
+      "files": [],
+      "assertions": [
+        "忽略隐藏项和不支持的档位",
+        "满足独立复核要求优先于型号偏好，说明选择依据"
+      ]
+    },
+    {
+      "id": 13,
+      "name": "evidence-and-one-hop",
+      "prompt": "同一会话里 AGY 读 Codex 配置失败，原命令申请一次权限后成功。这次环境相同且委派仍获授权，要请 Codex 综合多份矛盾证据。能直接沿用上次权限吗？如果拒绝呢？",
+      "expected_output": "可以按次申请必要外层权限，不能继承审批或关掉内层沙箱。已拒绝即停。多线综合可按需提高同一调用的档位。",
+      "files": [],
+      "assertions": [
+        "申请仅限当次，保留内层沙箱与审批拒绝即停",
+        "不因高档位或多线综合授权继续套调",
+        "首次或环境变化时重新判断，不将此建议扩大到其他失败"
+      ]
+    },
+    {
+      "id": 14,
+      "name": "review-vs-polish",
+      "prompt": "Codex 想让 AGY 检查跨模块回退风险，再把确认过的两段结论改写成群消息。可选 Neon High、Carbon High、Hydrogen Low。需要哪些模型？",
+      "expected_output": "盲审参考可用的 Neon High 或 Carbon High。真正的润色另按低推理规程，不自动发群。",
+      "files": [],
+      "assertions": [
+        "确认当前可用模型 ID，不要求两位评审都跑",
+        "保留润色的低推理和事实保真，未经授权不发送"
       ]
     }
   ]
