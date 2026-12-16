@@ -8,7 +8,7 @@
 ~/.codex/sessions/YYYY/MM/DD/rollout-{ISO时间戳}-{uuid}.jsonl
 ```
 
-- 物理 `session_id` = 文件名末尾的 uuid，并与首条 `session_meta.payload.id` 交叉校验。
+- 物理 `session_id` = 文件名中会话的 uuid（有续写后缀时取下划线前的 UUID），并与首条 `session_meta.payload.id` 交叉校验。
 - 每行一个 JSON 对象：`{timestamp, type, payload}`，timestamp 为 ISO 8601 UTC。
 - fork、resume 或 subagent rollout 可能内嵌祖先会话的 `session_meta` 与历史事件；不能把整份文件聚合到文件名 session，也不能把每个内嵌 block 再计入祖先 session。
 
@@ -44,7 +44,8 @@
 | `web_search_end` | `tool_use(web_search)` | 置 uses_web_search |
 | `agent_message` | 忽略 | 与 `response_item.message(assistant)` 重复 |
 | `task_started/task_complete/context_compacted/thread_rolled_back/patch_apply_end/mcp_tool_call_end/image_generation_end` | 忽略 | UI/状态事件 |
-| `item_completed` 的其他 item 类型 | 忽略 | AgentMessage 已有 response_item.message(assistant) 副本，不能再计一次；未知类型不猜测 |
+| `item_completed/AgentMessage` | 可见答复 | 同轮次、同原生 ID 的 response_item 仅作旧版回退。call_ 交互按调用 ID 关联工具，保留 native_phase，单列 interaction |
+| 其余未知 item 类型 | 忽略 | 保留已知事件 |
 
 ## response_item.payload.type
 
@@ -109,3 +110,10 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s skills/insights-aggreg
 - **first_prompt**：第一条非注入 user_message 前 200 字符。
 - **会话摘要**：Codex 无内置 summary 行（Claude 有 `type:summary`），留空由 facet 提取补足。
 - **分支与继承**：单个物理文件内部仍是线性 JSONL，但可能物化父会话历史。通过物理 owner 与 lineage 排除继承历史，不使用 Claude 的 parentUuid 最佳分支算法。
+
+
+## 续写、交互与复核
+
+`rollout-时间-会话UUID_分段UUID.jsonl[.zst]` 的各段分别验身份。相同物理分段在归档与活动目录重复时选最新副本。预冻结 manifest 在同一会话条目里用 `continuations` 数组列出续写段，每段提供自己的 path、session_id、byte_length、mtime_ns 和 sha256。分段的原生轮次配置重复或身份矛盾时整条报错，不能靠相似文字猜归属。分叉比对仍只使用父源的首段，后续段延续的累计计数缺少可靠基线时不可据此估算费用。分叉首轮前没有本地上下文的孤立中断以行号单列。
+
+Codex exec 和子代理单列。桌面端同一会话中的自动心跳与带有 Automation ID 的任务模板排除，保留后续用户补充。结构化答复取 answer，批注保留 annotation 和补充请求，去除宿主界面上下文。交互名称来自调用 ID，不能将通知当提问。按[可见消息索引](review-evidence.md)复查交付和后续反馈。
