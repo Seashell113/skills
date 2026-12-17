@@ -235,7 +235,7 @@ $natural-writing 把这份初稿改得自然一点。
 
 **产出效果**：本地自包含 HTML 报告，保留统计、语义 facets、跨工具对比和阶段性建议，可选提取历史知识、分析 Agent 基建效果；支持复用已准备证据，避免重复抽取。
 
-**依赖与边界**：需要 Python 3；只读本地会话记录，报告会包含项目路径和会话摘要，分享前需要自行检查敏感信息。按窗口内活动统计长期会话，支持 Codex 归档、分段与压缩记录，以及 AGY 本地导出和索引；可选择建立可见对话索引用于核对后续反馈，知识经验盘点可独立输出 HTML、Markdown、JSON。
+**依赖与边界**：需要 Python 3.9+（处理 Codex 压缩记录需系统安装 `zstd`）；只读本地会话记录，报告会包含项目路径和会话摘要，分享前需要自行检查敏感信息。按窗口内活动统计长期会话，支持 Codex 归档、分段与压缩记录，以及 AGY 本地导出和索引；可选择建立可见对话索引用于核对后续反馈，知识经验盘点可独立输出 HTML、Markdown、JSON。
 
 详情：[README](skills/insights-aggregator/README.md) / [SKILL.md](skills/insights-aggregator/SKILL.md)
 

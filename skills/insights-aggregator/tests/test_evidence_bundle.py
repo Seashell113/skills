@@ -337,6 +337,49 @@ class EvidenceBundleTests(unittest.TestCase):
         no_inventory, _, _ = evidence_sections(ins, [])
         self.assertNotIn('knowledge-inventory.html#', no_inventory)
 
+    def test_stale_optional_sections_do_not_leak_across_runs(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            insights = root / "work/insights"
+            insights.mkdir(parents=True)
+            old_know = insights / "knowledge_findings.json"
+            old_infra = insights / "infrastructure_effectiveness.json"
+            old_know.write_text(json.dumps({"findings": [{"title": "STALE_PRIOR_KNOWLEDGE", "finding": "old"}]}))
+            old_infra.write_text(json.dumps({"assessments": [{"name": "STALE_PRIOR_INFRA", "observed_result": "old"}]}))
+            # Simulate an older run's optional files predating current aggregated.json
+            old_ts = 1_700_000_000
+            os.utime(old_know, (old_ts, old_ts))
+            os.utime(old_infra, (old_ts, old_ts))
+
+            bundle = example()
+            agg = load_bundle(self.write_bundle(root, bundle), aggregate_group([], {}), parse_iso)
+            with contextlib.redirect_stdout(io.StringIO()):
+                write_outputs(tmp, agg, [])
+            out = root / "report.html"
+            subprocess.run([sys.executable, str(SCRIPTS / "render.py"), "--home", tmp, "--out", str(out)],
+                           check=True, capture_output=True)
+            report = out.read_text(encoding="utf-8")
+            self.assertNotIn("STALE_PRIOR_KNOWLEDGE", report)
+            self.assertNotIn("STALE_PRIOR_INFRA", report)
+
+            # Also verify optional sections with completely unmatched evidence IDs or no current sources do not leak
+            old_know.write_text(json.dumps({"findings": [{"title": "UNMATCHED_EVIDENCE_KNOWLEDGE",
+                                                          "finding": "stale", "evidence": ["PRIOR_RUN_ONLY"]}]}))
+            subprocess.run([sys.executable, str(SCRIPTS / "render.py"), "--home", tmp, "--out", str(out)],
+                           check=True, capture_output=True)
+            report_unmatched = out.read_text(encoding="utf-8")
+            self.assertNotIn("UNMATCHED_EVIDENCE_KNOWLEDGE", report_unmatched)
+
+            agg["sources"] = []
+            with contextlib.redirect_stdout(io.StringIO()):
+                write_outputs(tmp, agg, [])
+            old_know.write_text(json.dumps({"findings": [{"title": "UNGROUNDED_KNOWLEDGE", "finding": "none"}]}))
+            subprocess.run([sys.executable, str(SCRIPTS / "render.py"), "--home", tmp, "--out", str(out)],
+                           check=True, capture_output=True)
+            report2 = out.read_text(encoding="utf-8")
+            self.assertNotIn("UNGROUNDED_KNOWLEDGE", report2)
+
     def test_css_is_byte_identical_to_original_renderer(self):
         source = (SCRIPTS / "render.py").read_text(encoding="utf-8")
         css = re.search(r'    css = """(.*?)    """', source, re.S).group(1)

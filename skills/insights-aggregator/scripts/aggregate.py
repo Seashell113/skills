@@ -578,6 +578,14 @@ def main():
                                                or f.get("_source_sha256") != meta["src_sha256"]):
                     stale_source_keys.add(key)
                     continue
+                if (f.get("_source_sha256") and meta.get("src_sha256")
+                        and f.get("_source_sha256") != meta["src_sha256"]):
+                    stale_source_keys.add(key)
+                    continue
+                old_count = f.get("_user_message_count")
+                if isinstance(old_count, int) and meta["user_message_count"] - old_count >= 5:
+                    stale_source_keys.add(key)
+                    continue
                 facets_raw.append(f)
 
     facets_by_key = {(f["agent"], f["session_id"]): f for f in facets_raw if f.get("session_id")}

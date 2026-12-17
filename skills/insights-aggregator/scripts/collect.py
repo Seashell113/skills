@@ -1058,6 +1058,9 @@ def main():
                 if m["agent"] == "antigravity" and (
                         not m.get("src_sha256") or facet.get("_source_sha256") != m["src_sha256"]):
                     stale = True  # Edits and changed parent context may keep the input count.
+                elif (facet.get("_source_sha256") and m.get("src_sha256")
+                        and facet.get("_source_sha256") != m["src_sha256"]):
+                    stale = True  # Resumed or rewritten source digest changed since extraction.
                 if old_count is not None and m["user_message_count"] - old_count >= 5:
                     stale = True  # resume 后大幅续写，语义结论可能已过期
             except (json.JSONDecodeError, OSError):

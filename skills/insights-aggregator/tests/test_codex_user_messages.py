@@ -238,6 +238,23 @@ class CodexUserMessageTests(unittest.TestCase):
             self.assertEqual(result['facets_used'], 2)
             self.assertEqual(result['stale_codex_facets_ignored'], 0)
 
+            # Changed _source_sha256 or +5 resumed user messages must be excluded in aggregate too.
+            codex_facet.write_text(json.dumps({**base_facet, 'agent': 'codex', 'session_id': A,
+                                              '_user_message_count': 2, '_parser_schema_version': SCHEMA_VERSION,
+                                              '_source_sha256': '0' * 64, 'brief_summary': 'STALE DIGEST'}))
+            stale_dig = run(aggregate_args)
+            self.assertEqual(stale_dig['facets_used'], 1)
+            self.assertGreaterEqual(stale_dig['stale_source_facets_ignored'], 1)
+            self.assertNotIn('STALE DIGEST', (home / 'work/insight-context.md').read_text())
+
+            codex_facet.write_text(json.dumps({**base_facet, 'agent': 'codex', 'session_id': A,
+                                              '_user_message_count': -3, '_parser_schema_version': SCHEMA_VERSION,
+                                              'brief_summary': 'STALE RESUMED'}))
+            stale_res = run(aggregate_args)
+            self.assertEqual(stale_res['facets_used'], 1)
+            self.assertGreaterEqual(stale_res['stale_source_facets_ignored'], 1)
+            self.assertNotIn('STALE RESUMED', (home / 'work/insight-context.md').read_text())
+
 
 if __name__ == '__main__':
     unittest.main()

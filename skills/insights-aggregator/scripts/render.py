@@ -256,16 +256,36 @@ def main():
     home = args.home
     inventory = load_inventory(args.knowledge_inventory) if args.knowledge_inventory else None
 
-    with open(os.path.join(home, "work/aggregated.json"), encoding="utf-8") as fh:
+    agg_path = os.path.join(home, "work/aggregated.json")
+    agg_mtime_ns = os.stat(agg_path).st_mtime_ns
+    with open(agg_path, encoding="utf-8") as fh:
         agg = json.load(fh)
     ins = {}
     ins_dir = os.path.join(home, "work/insights")
+    optional_sections = {"knowledge_findings": "findings", "infrastructure_effectiveness": "assessments"}
+    current_source_ids = {s.get("id") for s in (agg.get("sources") or []) if isinstance(s, dict) and s.get("id")}
+    current_inventory_ids = {item.get("id") for item in (inventory.get("items") or []) if isinstance(item, dict) and item.get("id")} if inventory else set()
+    has_current_sources = bool(current_source_ids) or bool(current_inventory_ids)
     if os.path.isdir(ins_dir):
         for f in os.listdir(ins_dir):
             if f.endswith(".json"):
+                name = f[:-5]
+                fpath = os.path.join(ins_dir, f)
                 try:
-                    with open(os.path.join(ins_dir, f), encoding="utf-8") as fh:
-                        ins[f[:-5]] = json.load(fh)
+                    # Prevent stale optional sections from a prior run reusing default --home.
+                    if name in optional_sections:
+                        if os.stat(fpath).st_mtime_ns < agg_mtime_ns or not has_current_sources:
+                            continue
+                    with open(fpath, encoding="utf-8") as fh:
+                        loaded = json.load(fh)
+                    if name in optional_sections and isinstance(loaded, dict):
+                        items = loaded.get(optional_sections[name]) or []
+                        referenced_sources = [sid for item in items if isinstance(item, dict) for sid in (item.get("evidence") or [])]
+                        referenced_inv = [iid for item in items if isinstance(item, dict) for iid in (item.get("inventory_ids") or ([item["candidate_id"]] if item.get("candidate_id") else []))]
+                        if referenced_sources or referenced_inv:
+                            if not any(sid in current_source_ids for sid in referenced_sources) and not any(iid in current_inventory_ids for iid in referenced_inv):
+                                continue
+                    ins[name] = loaded
                 except (json.JSONDecodeError, OSError):
                     pass
 
