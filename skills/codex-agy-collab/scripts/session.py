@@ -58,10 +58,13 @@ def command(job, prompt):
     ) + "\n" + prompt
     sid = job.get("id")
     if target == "agy":
-        args = [binary, "--mode", "plan", "--sandbox", "--model", job["model"], "--output-format", "json"]
+        args = [binary]
+        if job["agy_mode"] == "plan":
+            args += ["--mode", "plan", "--sandbox"]
+        args += ["--model", job["model"], "--output-format", "json"]
         if sid:
             args += ["--conversation", sid]
-        return args + ["-p", prompt], None
+        return args + ["-p", prompt + "\n如本轮必需的原件或工具被拒，停止并以 DENIED 开头说明缺项，不猜测。"], None
     args = [binary, "exec", "--json", "-s", "workspace-write" if job["write"] else "read-only",
             "-m", job["model"], "-c", "approval_policy=never", "-c", "notify=[]",
             "-c", "model_reasoning_effort=" + job["effort"], "-C", job["cwd"]]
@@ -77,12 +80,20 @@ def valid_id(value):
     return value
 
 
-def parse(target, output):
+def parse(target, output, stderr=""):
     if target == "agy":
         result = json.loads(output)
+        check(isinstance(result, dict), "agy 回执格式错误")
+        # Quoting a diagnostic in the answer is not a tool failure.
+        answer = result.pop("response", None)
+        check(not re.search(r"auto-denied|no output produced", stderr + json.dumps(result), re.I),
+              "检测到拒权或无输出")
         check(result.get("status") == "SUCCESS" and not result.get("denied_actions") and not result.get("error"),
               "agy 拒权或未成功")
-        return result.get("conversation_id"), result.get("response"), result.get("usage")
+        # Explicit deny rules can leave denied_actions empty even on SUCCESS.
+        check(not isinstance(answer, str) or not re.match(r"\s*[*`]*DENIED\b", answer, re.I),
+              "agy 未能读取必需材料或使用工具")
+        return result.get("conversation_id"), answer, result.get("usage")
     events = [json.loads(line) for line in output.splitlines() if line.strip()]
     starts = [e for e in events if e["type"] == "thread.started"]
     turns = [e for e in events if e["type"] == "turn.completed"]
@@ -104,6 +115,7 @@ def run(args, path):
     prompt = sys.stdin.read() if args.prompt == "-" else args.prompt
     check(prompt.strip(), "空任务")
     check(not args.write or (args.to == "codex" and args.write.strip()), "仅 Codex 隔离写可指定非空范围")
+    check(not args.agy_mode or args.to == "agy", "--agy-mode 只适用于 agy")
     job = dict(task=args.task, to=args.to, write=args.write, **workspace(args.write, path.resolve()))
     prev = {}
     if args.turn > 1:
@@ -115,6 +127,12 @@ def run(args, path):
         latest = json.loads((path / "latest.json").read_text(encoding="utf-8"))
         check((latest.get("id"), latest.get("turn")) == (job["id"], args.turn - 1),
               "最近答复与前轮 ID 或轮次不一致，停止续接")
+    if args.to == "agy":
+        # Older receipts predate this field and always used --mode plan --sandbox.
+        mode = prev.get("agy_mode", "plan") if prev else args.agy_mode or "normal"
+        check(mode in ("normal", "plan") and (not args.agy_mode or args.agy_mode == mode),
+              "agy 调用方式未知或与前轮不一致，停止续接")
+        job["agy_mode"] = mode
     job.update(turn=args.turn, model=args.model or prev.get("model"), effort=args.effort or prev.get("effort"))
     check(job["model"] and bool(job["effort"]) == (args.to == "codex"),
           "首轮指定 --model，仅 Codex 同时指定 --effort")
@@ -136,10 +154,7 @@ def run(args, path):
     try:
         check(child.returncode == 0, "CLI 调用失败")
         output = out.read_text(encoding="utf-8")
-        if args.to == "agy":
-            check(not re.search(r"auto-denied|no output produced", err.read_text(encoding="utf-8") + output, re.I),
-                  "检测到拒权或无输出")
-        sid, answer, usage = parse(args.to, output)
+        sid, answer, usage = parse(args.to, output, err.read_text(encoding="utf-8", errors="replace"))
         valid_id(sid)
         check(job.get("id", sid) == sid, "回执 ID 与原任务不符")
         check(isinstance(answer, str) and answer.strip(), "结果正文为空")
@@ -163,6 +178,8 @@ def main():
     parser.add_argument("turn", type=int, nargs="?")
     parser.add_argument("--model")
     parser.add_argument("--effort")
+    parser.add_argument("--agy-mode", choices=("normal", "plan"),
+                        help="agy 新任务默认沿用 CLI 设置，盲审选 plan 加终端沙箱。续接自动沿用前轮")
     parser.add_argument("--write", default="", help="仅限已核实隔离写，每轮重申范围")
     parser.add_argument("--prompt", "-p", help="本轮增量，- 表示从 stdin 读取")
     args = parser.parse_args()

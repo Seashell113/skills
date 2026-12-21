@@ -34,6 +34,7 @@ macOS / Linux：
 
 ```bash
 <CODEX_BIN> exec -s workspace-write \
+  -c 'sandbox_workspace_write.writable_roots=[]' \
   -m <MODEL_SLUG> \
   -c approval_policy=never \
   -c model_reasoning_effort=<EFFORT> \
@@ -51,6 +52,7 @@ $prompt = @'
 <冻结的任务契约与验证要求>
 '@
 $prompt | & $CODEX_BIN exec -s workspace-write `
+  -c 'sandbox_workspace_write.writable_roots=[]' `
   -m <MODEL_SLUG> `
   -c approval_policy=never `
   -c model_reasoning_effort=<EFFORT> `
@@ -58,6 +60,7 @@ $prompt | & $CODEX_BIN exec -s workspace-write `
   -C <隔离worktree路径> -
 ```
 
+- 脚本和上述原生调用都仅在本次请求清空额外可写根，仍须核对实际生效范围。宿主临时目录等默认可写路径依然存在。
 - **不加 `--ephemeral`**，让轨迹自然落盘到 `~/.codex/sessions/`（Windows 为 `%USERPROFILE%\.codex\sessions\`），方便用户在 Codex Desktop 侧边栏回看完整过程或 `resume` 续接。
 - 回收时按 `SKILL.md` 第四节核对实际运行的模型与档位。
 

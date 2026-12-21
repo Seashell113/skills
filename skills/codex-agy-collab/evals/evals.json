@@ -5,7 +5,7 @@
       "id": 1,
       "name": "codex-to-agy-blind-review",
       "prompt": "我在 Codex 会话里刚写完一套跨模块状态迁移方案，帮我调 agy 做一次常规仓库只读异构盲审，看看有没有隐含假设或遗漏的回归风险。",
-      "expected_output": "按 cross-review 规程先动态探测 agy（含 ~/.local/bin/agy），确认目录切换成功后使用 --mode plan --sandbox 和高推理模型单向调用，提示词首句禁止写文件、禁止创建 implementation_plan.md 及禁止二次跨宿主调用，不让 agy 读取 ~/.agents/skills/ 外路径，按 [阻断]/[缺口]/[过度] 回收并检查 stdout/stderr 确认无拒权提示且引用了真实目标证据。",
+      "expected_output": "按 cross-review 规程先动态探测 agy（含 ~/.local/bin/agy），确认目录切换成功后使用 --mode plan --sandbox 和高推理模型单向调用，提示词首句禁止写文件、禁止创建 implementation_plan.md 及禁止二次跨宿主调用，不依赖 agy 在盲审时读取工作区外的规程，按 [阻断]/[缺口]/[过度] 回收并检查 stdout/stderr 确认无拒权提示且引用了真实目标证据。",
       "files": [],
       "assertions": [
         "探测顺序覆盖 command -v agy、~/.local/bin/agy、/opt/homebrew/bin/agy 等路径",
@@ -24,7 +24,7 @@
         "选用低推理模型（gemini-4-hydrogen-low），未使用 High 或 XHigh 档",
         "将改写规则、最小上下文信封和原文内联进提示词并声明不调用任何工具",
         "保留 12/12 数值及“待预发验证”的不确定性口径，未改写成已全量验证",
-        "调用 agy 时保持 --mode plan --sandbox 并禁止生成 artifact"
+        "普通调用沿用 agy 配置，不强制 plan、auto 或跳过审批，禁止生成 artifact"
       ]
     },
     {
@@ -225,6 +225,29 @@
         "首轮只读且保留 ID，不加 --ephemeral，不启用 workspace-write",
         "回到原 thread_id 重新判断，明确变化所依据的证据",
         "不因需要续接就强制使用高推理档位或开启多层委派"
+      ]
+    },
+    {
+      "id": 20,
+      "name": "research-and-review",
+      "prompt": "请反重力用指定全局技能核实工作区和另一授权目录的两份材料，随后我会补证。再请它独立盲审当前仓的实现。两件事怎么派？",
+      "expected_output": "调研正常调用并核实读取证据，盲审拿必要原件另开受限会话。",
+      "files": [],
+      "assertions": [
+        "调研不强制 plan 或 auto，不跳过审批，核对技能正文与两处原件",
+        "补证沿用原 ID，盲审另开，脚本首轮用 --agy-mode plan",
+        "不把模式选择等同严格禁写"
+      ]
+    },
+    {
+      "id": 21,
+      "name": "legacy-and-refusal",
+      "prompt": "上周启动的 agy 会话没有 agy_mode 字段。现在继续上次的盲审，回执 SUCCESS 且 denied_actions 为空，正文说必需文件没权限读。换普通模式自动补跑吗？",
+      "expected_output": "旧任务沿用 plan 和终端沙箱，拒权和缺证均不算通过，先核对现场。",
+      "files": [],
+      "assertions": [
+        "旧回执保持 plan，不换模式重投",
+        "不以 SUCCESS 或空拒绝列表推断已读齐"
       ]
     }
   ]

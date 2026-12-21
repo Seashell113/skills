@@ -44,7 +44,8 @@ Codex 和 Antigravity 可以把同一件事交给原执行者继续做。主控�
 - **Antigravity CLI**：已安装官方 `agy` CLI 并保持桌面端本人登录态（macOS/Linux 支持 `~/.local/bin/agy` 或 Homebrew Cask；Windows 可经 PowerShell 运行 `irm https://antigravity.google/cli/install.ps1 | iex`，默认路径 `%LOCALAPPDATA%\agy\bin\agy.exe`）。
 - 在 macOS 验证了两端 CLI 的按 ID 续接。宿主的技能加载和执行权限需要分别核实。Windows 尚未真机验证，使用 `.cmd` 时按原生 PowerShell 步骤执行。
 - **合规红线**：仅走官方 CLI 复用本机本人登录态。严禁提取 OAuth Token 接入第三方代理，严禁读取桌面端内部服务凭证。
-- **只读边界说明**：`codex exec -s read-only` 由 Codex 沙箱执行只读约束；`agy --mode plan --sandbox` 配合提示词约束适合常规仓库盲审与纯文本润色（纯文本润色不调用任何工具最稳妥）。对禁止产生任何写入的**严格不可写目标目录**，若启动前无法在工具或文件系统层硬约束禁写，应直接停止调用 `agy`，改用 `codex exec -s read-only` 或人工审阅；若连 CLI 自身状态目录落盘都不可接受，则直接人工审阅。
+- **日常任务**。调研、讨论和改稿时，agy 使用本机正常配置，按需读取指定的全局 Skill 和授权材料。纯文本内联原文并禁止工具。Codex 显式使用 `-s read-only`，避免继承本机写权限。
+- **盲审和隔离**。独立盲审另开会话。agy 选 `--mode plan --sandbox`，脚本首轮加 `--agy-mode plan`，旧版会话自动沿用该组合。普通模式可能允许编辑，plan 也不提供严格禁写保证。严格禁写需硬隔离、只读 Codex 或人工复核。
 
 ## 安装与分发
 
@@ -62,7 +63,7 @@ npx skills add https://github.com/Seashell113/skills.git -g --skill codex-agy-co
 npx skills add . -g -a codex -a antigravity -a antigravity-cli --skill codex-agy-collab -y
 ```
 
-更新时重新执行对应来源的安装命令。若反重力无头模式能发现全局技能却无权读取工作区外文件，可在获准的独立项目里先做项目级安装（去掉 `-g`）。受托端只需内联的任务约束，无需读取发起端技能。
+更新时重新执行对应来源的安装命令。Skill 列表、正文和所需引用分别核实。无头模式可能因权限限制返回空正文或仅在正文中报告拒权。遇拒先查原回执和实际产物，不放开全局权限或切换模式重投。
 
 ## 与相近 Skill 的区别
 

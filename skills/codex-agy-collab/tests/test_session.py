@@ -32,7 +32,11 @@ if args[0] == "exec":
     print(json.dumps(dict(type="turn.failed" if test == "error" else "turn.completed")))
 else:
     assert args[-2] == "-p" and "禁止再委派" in args[-1]
-    print(json.dumps(dict(conversation_id=sid, status="SUCCESS", response=" " if test=="empty" else "ok",
+    assert "DENIED" in args[-1]
+    answer = {"empty": " ", "blocked": " **DENIED**：无法读取原件",
+              "quote": "规程介绍 auto-denied 和 no output produced"}.get(test, "ok")
+    print(json.dumps(dict(conversation_id=sid, status="SUCCESS", response=answer,
+                          warning="no output produced" if test=="warning" else "",
                           denied_actions=["read_file"] if test=="deny" else [])))
     if test == "stderr": print("auto-denied", file=sys.stderr)
 if test == "exit": sys.exit(2)
@@ -80,6 +84,30 @@ class SessionTest(unittest.TestCase):
             self.assertIn(target, self.call("show").splitlines())
             self.assertEqual(json.loads((self.state / target / "latest.json").read_text())["turn"], 2)
 
+    def test_agy_modes(self):
+        for name, mode in (("research", "normal"), ("review", "plan"), ("legacy", "plan")):
+            opts = ["--agy-mode", "plan"] if mode == "plan" else []
+            self.call("agy", name, "1", "--model", "m", *opts, "-p", "read")
+            first = self.state / name / "1.json"
+            receipt = json.loads(first.read_text())
+            self.assertEqual(receipt.pop("agy_mode"), mode)
+            if name == "legacy":
+                first.write_text(json.dumps(receipt))
+            change = "plan" if mode == "normal" else "normal"
+            self.call("agy", name, "2", "--agy-mode", change, "-p", "x", ok=False)
+            self.assertFalse((self.state / name / "2.json").exists())
+            result = self.call("agy", name, "2", "-p", "next", case="quote")
+            self.assertEqual(json.loads(result.splitlines()[0])["agy_mode"], mode)
+            for argv in self.calls()[-2:]:
+                self.assertNotIn("--dangerously-skip-permissions", argv)
+                self.assertEqual("--sandbox" in argv, mode == "plan")
+                self.assertEqual("--mode" in argv, mode == "plan")
+                if mode == "plan":
+                    self.assertEqual(argv[argv.index("--mode")+1], "plan")
+        self.call("codex", "mix", "1", "--model", "m", "--effort", "low",
+                  "--agy-mode", "normal", "-p", "x", ok=False)
+        self.assertEqual(len(self.calls()), 6)
+
     def test_preflight(self):
         self.call("agy", "a", "1", "--model", "m", "-p", "init")
         follow = ["agy", "a", "2", "-p", "x"]
@@ -100,7 +128,7 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(self.call("show").strip(), "b")
 
     def test_fail_closed(self):
-        for case in ("empty", "deny", "stderr", "swap", "exit", "partial", "error"):
+        for case in ("empty", "deny", "blocked", "stderr", "warning", "swap", "exit", "partial", "error"):
             target = "codex" if case in ("partial", "error") else "agy"
             flags = ["--effort", "low"] if target == "codex" else []
             self.call(target, case, "1", "--model", "m", *flags, "-p", "x")
