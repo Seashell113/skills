@@ -119,7 +119,7 @@ python3 {skill_dir}/scripts/render.py --knowledge-inventory /private/path/knowle
 
 - SessionMeta 按 `(agent, session_id)` 缓存并记录 `analysis_window`；不同窗口重算，不复用全生命周期指标。源文件的 mtime、mtime_ns、size、snapshot id 或 SHA-256 变化时自动重算。
 - facet 按 `(agent, session_id)` 缓存。会话 resume 后大幅续写（消息 +5 条以上，依据 `_user_message_count` 戳）会重提；Codex 与 AGY 的 `_parser_schema_version` 缺失或不同也会重新排队，避免格式修复后继续使用漏读用户消息的旧结论。Claude facet 不因 Codex 解析升级而失效；各宿主的 facet 均需匹配 `_analysis_window`。旧无窗口戳的 facet 仅在原会话完整首尾均落在窗口内时兼容复用。
-- 解析升级后的首次正常采集可能重算 meta，并在已授权窗口及 `--max-facets` 上限内重提 Codex facet；采集器只生成待提取清单，不自行调用模型或覆盖旧 facet。当前 SessionMeta schema 为 16。AGY 的 `_source_sha256` 必须匹配本次源指纹，编辑正文或父源变化均会失效。
+- 解析升级后的首次正常采集可能重算 meta，并在已授权窗口及 `--max-facets` 上限内重提 Codex facet。采集器只生成待提取清单，不自行调用模型或覆盖旧 facet。Codex 的 SessionMeta schema 为 17，AGY 与 Claude Code 保持 16。AGY 的 `_source_sha256` 必须匹配本次源指纹，编辑正文或父源变化均会失效。
 - 聚合时也校验 Codex 和 AGY facet 的解析版本；过期语义不参与摘要、结果统计或 warmup 排除，当前有效 meta 统计仍保留。提取失败或数量上限截断时同样生效，不删除旧文件、不扩大重算范围；`stale_codex_facets_ignored` 表示本次保留的根会话中跳过旧语义的数量。
 - 同窗口重复运行可复用缓存；不同窗口不把旧语义直接当作当前窗口结果。已有可靠分析也可通过 evidence bundle 复用，单独声明分析范围。强制全量重提：删 `~/.agent-insights/cache/facets/`。
 

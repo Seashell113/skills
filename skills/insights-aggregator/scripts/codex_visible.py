@@ -7,6 +7,9 @@ import re
 UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 ROLLOUT = re.compile(rf"rollout-.*-({UUID})(?:_({UUID}))?\.jsonl(?:\.zst)?$")
 WRAPPER = re.compile(r"^<(environment_context|user_instructions|permissions|turn_context|subagent_notification|turn_aborted|system_reminder|collaboration_mode|agent_message)\b", re.I)
+HEARTBEAT_RUN_NOW = re.compile(
+    r"automation_heartbeat_run_now|<automation_heartbeat_run_now(?:\s[^>]*)?/?>"
+    r"(?:.*</automation_heartbeat_run_now>)?", re.I | re.S)
 
 
 def _request(value):
@@ -27,7 +30,7 @@ def user_text(text):
     if not isinstance(text, str) or not text.strip():
         return ""
     value = text.strip()
-    if WRAPPER.match(value) or re.match(r"^<heartbeat\b", value, re.I):
+    if WRAPPER.match(value) or re.match(r"^<heartbeat\b", value, re.I) or HEARTBEAT_RUN_NOW.fullmatch(value):
         return ""
     if re.match(r"^Automation(?: ID)?:", value, re.I) and re.search(r"(?m)^Automation ID:", value):
         return ""
@@ -68,7 +71,7 @@ def visible_events(events):
                 continue
             text = re.sub(r"<heartbeat>.*?</heartbeat>", "", event["text"], flags=re.S)
             text = re.sub(r"^::browser-complete\{[^\n]*\}$", "", text, flags=re.M).strip()
-            if not text:
+            if not text or HEARTBEAT_RUN_NOW.fullmatch(text):
                 continue
             event["text"] = text
         yield event

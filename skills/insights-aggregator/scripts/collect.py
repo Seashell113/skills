@@ -40,7 +40,9 @@ from codex_visible import ROLLOUT, combine_parts, group_rollouts, user_text, vis
 from codex_segments import fork_parent_source, load_snapshot_sources, read_owned_codex_stream
 
 
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
+# Only Codex message filtering changed. Keep the other hosts' caches valid.
+SCHEMA_BY_AGENT = {"codex": SCHEMA_VERSION, "antigravity": 16, "claude-code": 16}
 INTERRUPT_MARKER = "[Request interrupted by user"
 # Claude Code 把 /command 的本地执行记录也写成 user 消息，不是人类输入
 CLAUDE_NOISE_RE = re.compile(
@@ -807,7 +809,7 @@ def compute_meta(s: ParsedSession, source_info, display_timezone=None):
                      for a, b in zip(all_ts, all_ts[1:]))
     active_min = round(active_sec / 60)
     return {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": SCHEMA_BY_AGENT[s.agent],
         "agent": s.agent,
         "session_id": s.session_id,
         "source": s.source,
@@ -973,7 +975,7 @@ def main():
                 parent_source = fork_parent_source(lineage_sources.get(old_fork.get("parent_session_id")))
                 if (cached.get("analysis_window") != window
                         or cached.get("display_timezone") != display_timezone
-                        or cached.get("schema_version") != SCHEMA_VERSION
+                        or cached.get("schema_version") != SCHEMA_BY_AGENT[info["agent"]]
                         or cached.get("src_mtime") != info["mtime"]
                         or cached.get("src_mtime_ns") != info.get("mtime_ns")
                         or cached.get("src_size") != info.get("size")
@@ -1053,7 +1055,7 @@ def main():
                     old_count = facet.get("_user_message_count")
                 if not facet_matches_window(facet, m):
                     stale = True
-                if m["agent"] in ("codex", "antigravity") and facet.get("_parser_schema_version") != SCHEMA_VERSION:
+                if m["agent"] in ("codex", "antigravity") and facet.get("_parser_schema_version") != m["schema_version"]:
                     stale = True  # Parser fixes can change transcript meaning without +5 messages.
                 if m["agent"] == "antigravity" and (
                         not m.get("src_sha256") or facet.get("_source_sha256") != m["src_sha256"]):
@@ -1086,7 +1088,7 @@ def main():
         pending.append({"agent": m["agent"], "session_id": m["session_id"],
                         "transcript_path": tpath, "facet_path": facet_path,
                         "user_message_count": m["user_message_count"],
-                        "parser_schema_version": SCHEMA_VERSION,
+                        "parser_schema_version": m["schema_version"],
                         "source_sha256": m.get("src_sha256"),
                         "analysis_window": window,
                         "chars": os.path.getsize(tpath)})
