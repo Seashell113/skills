@@ -247,6 +247,19 @@ def link_source_returns(doc):
     return re.sub(r'<div class="feedback-evidence" data-source-backlinks="([^"]+)"></div>', backlinks, doc)
 
 
+def grounded_item(item, sources, inventory):
+    if not isinstance(item, dict):
+        return False
+    if "evidence" in item:
+        refs = item["evidence"]
+        return isinstance(refs, list) and bool(refs) and all(isinstance(i, str) and i in sources for i in refs)
+    # Legacy inventory-only cards. A matching inventory link never repairs bad evidence.
+    ids = item.get("inventory_ids") or item.get("candidate_id")
+    if isinstance(ids, str):
+        ids = [ids]
+    return isinstance(ids, list) and bool(ids) and all(isinstance(i, str) and i in inventory for i in ids)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--home", default=os.path.expanduser("~/.agent-insights"))
@@ -278,13 +291,19 @@ def main():
                             continue
                     with open(fpath, encoding="utf-8") as fh:
                         loaded = json.load(fh)
-                    if name in optional_sections and isinstance(loaded, dict):
-                        items = loaded.get(optional_sections[name]) or []
-                        referenced_sources = [sid for item in items if isinstance(item, dict) for sid in (item.get("evidence") or [])]
-                        referenced_inv = [iid for item in items if isinstance(item, dict) for iid in (item.get("inventory_ids") or ([item["candidate_id"]] if item.get("candidate_id") else []))]
-                        if referenced_sources or referenced_inv:
-                            if not any(sid in current_source_ids for sid in referenced_sources) and not any(iid in current_inventory_ids for iid in referenced_inv):
+                    if name in optional_sections:
+                        field = optional_sections[name]
+                        if not isinstance(loaded, dict) or not isinstance(loaded.get(field), list):
+                            continue
+                        kept = [item for item in loaded[field]
+                                if grounded_item(item, current_source_ids, current_inventory_ids)]
+                        omitted = len(loaded[field]) - len(kept)
+                        if omitted:
+                            print(f"{name}: skipped {omitted} unverified item(s)", file=sys.stderr)
+                            if not kept:
                                 continue
+                            # The original intro may summarize the omitted claims.
+                            loaded = {field: kept, "intro": f"另有 {omitted} 条依据不全，暂未展示。"}
                     ins[name] = loaded
                 except (json.JSONDecodeError, OSError):
                     pass

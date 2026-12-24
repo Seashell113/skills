@@ -16,11 +16,12 @@ import json
 import os
 import sys
 from datetime import datetime
+from pathlib import Path
 from urllib.parse import quote
 
 from zoneinfo import ZoneInfo
 
-from collect import (SCHEMA_VERSION, analysis_window, display_timezone_info,
+from collect import (SCHEMA_BY_AGENT, analysis_window, display_timezone_info,
                      facet_matches_window, parse_ts, tool_metric_coverage)
 from evidence_bundle import load_bundle
 
@@ -545,7 +546,7 @@ def main():
                 continue
             stamp = meta.get("analysis_window")
             if stamp is not None:
-                valid = stamp == window and meta.get("schema_version") == SCHEMA_VERSION
+                valid = stamp == window and meta.get("schema_version") == SCHEMA_BY_AGENT[agent]
             else:
                 # Old lifecycle caches are safe only when wholly inside scope.
                 start = parse_ts(meta.get("start_time"))
@@ -567,7 +568,7 @@ def main():
                 f.setdefault("agent", agent)
                 key = (agent, f.get("session_id"))
                 if (agent in {"codex", "antigravity"}
-                        and f.get("_parser_schema_version") != SCHEMA_VERSION):
+                        and f.get("_parser_schema_version") != SCHEMA_BY_AGENT[agent]):
                     stale_parser_keys.add(key)
                     continue
                 meta = metas_by_key.get(key)
@@ -684,8 +685,14 @@ def write_outputs(home, agg, used_facets):
     out = os.path.join(home, "work/aggregated.json")
     if "sources" not in agg:
         agg["sources"] = [source for f in used_facets for source in f.get("sources") or []]
-    with open(out, "w", encoding="utf-8") as fh:
-        json.dump(agg, fh, ensure_ascii=False, indent=1)
+    # Optional sections use this mtime. An identical replay is not new evidence.
+    if agg.get("input_mode") == "evidence_bundle":
+        payload = json.dumps(agg, ensure_ascii=False, indent=1).encode("utf-8")
+        if not os.path.isfile(out) or Path(out).read_bytes() != payload:
+            Path(out).write_bytes(payload)
+    else:
+        with open(out, "w", encoding="utf-8") as fh:
+            json.dump(agg, fh, ensure_ascii=False, indent=1)
     os.chmod(out, 0o600)
     ctx = build_context(agg, used_facets)
     ctx_path = os.path.join(home, "work/insight-context.md")

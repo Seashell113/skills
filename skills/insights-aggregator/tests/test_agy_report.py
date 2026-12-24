@@ -8,7 +8,7 @@ import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-from collect import ParsedSession, SCHEMA_VERSION, analysis_window, compute_meta, parse_ts
+from collect import ParsedSession, SCHEMA_BY_AGENT, analysis_window, compute_meta, parse_ts
 
 WINDOW = analysis_window(as_of="2026-10-01T00:00:00Z")
 AGY = "antigravity"
@@ -56,7 +56,8 @@ class AntigravityReportTests(unittest.TestCase):
                 keys.append([agent, sid])
         self.write("work/collect-summary.json", {"analysis_window": WINDOW, "facet_window_days": 30,
                                                 "included_meta_keys": keys})
-        facet = dict(_parser_schema_version=SCHEMA_VERSION, _analysis_window=WINDOW, _source_sha256="a" * 64,
+        self.assertEqual(SCHEMA_BY_AGENT[AGY], 16)  # The Codex-only change must not requeue AGY facets.
+        facet = dict(_parser_schema_version=SCHEMA_BY_AGENT[AGY], _analysis_window=WINDOW, _source_sha256="a" * 64,
                      session_id="same", underlying_goal="task", outcome="fully_achieved", brief_summary="verified",
                      goal_categories={}, user_satisfaction_counts={}, friction_counts={})
         self.write(f"cache/facets/{AGY}/same.json", facet)
@@ -80,7 +81,7 @@ class AntigravityReportTests(unittest.TestCase):
         self.assertIn("verified", context)
         for text in ("主对话 1 个", "分支对话 1 个", "CLI 内部执行 1 个", "1 个会话可能来自自动化"):
             self.assertIn(text, html)
-        self.write(f"cache/facets/{AGY}/same.json", dict(facet, _parser_schema_version=SCHEMA_VERSION - 1))
+        self.write(f"cache/facets/{AGY}/same.json", dict(facet, _parser_schema_version=SCHEMA_BY_AGENT[AGY] - 1))
         self.write(f"cache/facets/{AGY}/fork.json", dict(facet, session_id="fork", _analysis_window={}))
         summary, _, context, _ = self.report()
         self.assertEqual(summary["stale_antigravity_facets_ignored"], 1)

@@ -114,6 +114,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s skills/insights-aggreg
 
 ## 续写、交互与复核
 
+新旧用户输入和可见助手答复都排除整条消息为 `automation_heartbeat_run_now`、单独的 `<automation_heartbeat_run_now>` 标签或该标签包裹的控制消息。正文中讨论该名称或标签的消息照常保留。实际答复仍按同一轮次和原生消息 ID 去重。
+
 `rollout-时间-会话UUID_分段UUID.jsonl[.zst]` 的各段分别验身份。相同物理分段在归档与活动目录重复时选最新副本。预冻结 manifest 在同一会话条目里用 `continuations` 数组列出续写段，每段提供自己的 path、session_id、byte_length、mtime_ns 和 sha256。分段的原生轮次配置重复或身份矛盾时整条报错，不能靠相似文字猜归属。分叉比对仍只使用父源的首段，后续段延续的累计计数缺少可靠基线时不可据此估算费用。分叉首轮前没有本地上下文的孤立中断以行号单列。
 
 Codex exec 和子代理单列。桌面端同一会话中的自动心跳与带有 Automation ID 的任务模板排除，保留后续用户补充。结构化答复取 answer，批注保留 annotation 和补充请求，去除宿主界面上下文。交互名称来自调用 ID，不能将通知当提问。按[可见消息索引](review-evidence.md)复查交付和后续反馈。

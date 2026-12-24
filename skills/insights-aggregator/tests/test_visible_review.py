@@ -122,6 +122,45 @@ class VisibleTests(unittest.TestCase):
                           completed(1, "UserMessage", "automated")])
         self.assertTrue(compute_meta(codex_parse(self.base, A), {})["is_internal"])
 
+    def test_heartbeat_run_now_is_not_a_user_input_in_either_format(self):
+        for marker in ("automation_heartbeat_run_now", "<automation_heartbeat_run_now>",
+                       '<automation_heartbeat_run_now id="job">run\nnow</automation_heartbeat_run_now>'):
+            with self.subTest(marker=marker):
+                write(self.base, [self.meta, row(1, "event_msg", type="user_message", message=marker),
+                                  completed(1, "UserMessage", marker)])
+                self.assertEqual(compute_meta(codex_parse(self.base, A), {})["user_message_count"], 0)
+
+    def test_heartbeat_run_now_keeps_one_delivery_and_real_followup(self):
+        marker = "<automation_heartbeat_run_now>run</automation_heartbeat_run_now>"
+        question = "automation_heartbeat_run_now 是什么？"
+        write(self.base, [self.meta, completed(1, "UserMessage", marker),
+                          completed(1, "AgentMessage", marker, uid="control"),
+                          row(2, "response_item", type="message", role="assistant", id="a1",
+                              content=[dict(type="output_text", text="result")]),
+                          completed(2, "AgentMessage", "result", uid="a1", phase="final_answer"),
+                          completed(3, "UserMessage", question, uid="u2")])
+        session = codex_parse(self.base, A)
+        meta = compute_meta(session, {})
+        self.assertEqual((meta["user_message_count"], meta["assistant_message_count"]), (1, 1))
+        self.assertEqual(meta["first_prompt"], question)
+        self.assertEqual([e["text"] for e in session.events], ["result", question])
+        mention = "请解释 <automation_heartbeat_run_now> 标签"
+        self.assertEqual(user_text(mention), mention)
+
+    def test_cached_heartbeat_count_is_recomputed_before_facet_selection(self):
+        write(self.base, [self.meta, completed(1, "UserMessage", "automation_heartbeat_run_now")])
+        self.collect("--review-index")
+        path = self.home / "cache/meta/codex" / (A + ".json")
+        old = json.loads(path.read_text())
+        old.update(schema_version=16, user_message_count=2)
+        path.write_text(json.dumps(old))
+        summary = self.collect("--review-index")
+        self.assertEqual(summary["parsed_now"], 1)
+        self.assertEqual(summary["pending_facets"], 0)
+        self.assertEqual(json.loads(path.read_text())["user_message_count"], 1)
+        self.assertEqual([r["text"] for r in review(self.home, ["codex/" + A], [], 0)],
+                         ["revise the title"])
+
     def test_keep_only_feedback(self):
         self.assertEqual(user_text('<send_user_message_question_reply>[{"answer":"yes","q":"no"}]</send_user_message_question_reply>'), "yes")
         self.assertEqual(user_text('context<response-annotations>[{"annotation":"fix","quote":"ignore"}]</response-annotations>## My request: here'), "fix\nhere")
