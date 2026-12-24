@@ -188,6 +188,7 @@ try {
 按当前可用清单核对模型的完整 ID，清单缺失或过期时用 `agy models` 刷新，再显式传 `--model`。用户已点名的组合不可用时说明情况，不擅自替换。
 
 - 异构盲审、反方复核可用 `gemini-4-neon-high` 或 `gemini-4-carbon-high`。按任务和当前可用性选一位，通常无需双跑。按第三节检查拒权提示和正文证据。
+- 调度 Antigravity 内置 Claude Opus（用户点名“Opus / 反重力 Opus”且未显式点名 `Claude Code / claude CLI` 时默认路由至此）：先通过 `agy models` 动态核对当前在列的 Opus 完整 ID（若 CLI 请求超时，先检查代理环境变量是否已注入系统代理）；Codex 侧显式传 `agy --mode plan --sandbox --model <OPUS_ID>`，Antigravity 内部若 `invoke_subagent` 未开放 Opus 枚举，走内置 `conversations`（`ConversationService/CreateConversation` + `transcript_full.jsonl` 回收），不误调外部 `claude` CLI。
 - 中文加工按 `references/prose-polish.md` 区分两类可选策略：短文与常规回复做保真润色选低、中推理档；长底账理解转写可按体量选对应理解档并由原主控反查关键前提，避免套用盲审流程。
 
 ## 五、失败与异常处理
