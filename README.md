@@ -83,7 +83,7 @@ Codex 与 Antigravity（`agy`）由主控选择原会话继续或新开。连续
 
 只读盲审输出 `[阻断]/[缺口]/[过度]` 或 `PASS`，中文润色单独选档并复核技术事实。在 Antigravity 中点名 Codex 时按意图区分只读和隔离写入，未授权的编码委派先征得同意。
 
-**依赖与边界**：依赖本机官方 `codex` 与 `agy` CLI 及桌面本人登录态，自动保存本机回执的可选脚本使用 Python 3.9+；严禁提取 OAuth Token 接入第三方代理，单次任务链最多一层跨宿主调用，不绑死个人主控分工习惯。
+优先使用当前环境能满足任务要求的跨宿主调度。缺少所需能力时可直连对端官方 `codex` 或 `agy` CLI，复用本人登录态，保持单层委派。直连时可用 Python 3.9+ 脚本保存本机回执。
 
 详情：[README](skills/codex-agy-collab/README.md) / [SKILL.md](skills/codex-agy-collab/SKILL.md)
 

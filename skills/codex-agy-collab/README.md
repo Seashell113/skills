@@ -11,7 +11,11 @@ Codex 和 Antigravity 可以把同一件事交给原执行者继续做。主控�
 - **中文润色与理解转写**。短文保留事实改表达，长稿可按读者需求重组，主控核对原文和结论成立的条件。
 - **隔离写入**。在 Antigravity 中点名或授权 Codex 后，由它在独立工作树实现、修回，主控独立验证。只读要求优先。
 
-每轮由主控发起并验收。连续任务保存会话，不需要常驻进程。独立验收另开，不接管正在运行的桌面会话。
+## 谁来调度
+
+当前环境能把任务交给另一端并收回结果，且满足本次模型、权限与隔离要求时，优先使用环境的调度能力。已有的执行者在原任务回报，修回沿原渠道继续。环境提供的调度命令也属于这条路径。
+
+只能切换模型或调用同一宿主的子代理时，仍可在授权范围内由 Codex 直接调用 `agy`，或由 Antigravity 直接调用 `codex`。两条路径不重复派同一任务，审批拒绝或回报超时都不会触发自动改道。
 
 ## 怎么选会话
 
@@ -36,7 +40,7 @@ Codex 和 Antigravity 可以把同一件事交给原执行者继续做。主控�
 刚才那版群通知，预发只过了两个样本，把范围说清楚
 ```
 
-## 前置条件与安全边界
+## 直连 CLI 的前置条件与安全边界
 
 - 连续任务可用 Python 3.9+ 标准库脚本，每轮一次调用。只在本机 `~/.gancao-skills/codex-agy-collab/state/` 按任务保存回执和最近一份正文，可通过 `GANCAO_SKILLS_HOME` 调整根目录。异常时保留输出以便恢复。没有 Python、只允许原生 CLI 或不宜额外落盘时，按[续接用法](references/sessions.md)选适用的官方 CLI 方式。
 
@@ -69,14 +73,14 @@ npx skills add . -g -a codex -a antigravity -a antigravity-cli --skill codex-agy
 
 - **`natural-writing`**：单工具通用的中文技术写作与编辑规范，不涉及跨宿主 CLI 调用；`codex-agy-collab` 面向双持用户，核心价值在于跨工具安全互调、异构盲审以及在 Codex 中自动借低推理 `agy` 去账本腔改写并保真核验。
 - **`fe-code-review`**：常规前端代码审查（版本级、局部、暂存、复审）由其承接；仅明确要求跨模型异构盲审时使用本 Skill。
-- **`codex-chatgpt-dispatch`**：面向 Codex 调度 ChatGPT 网页版指定档位（如 Pro）或网页生图；本 Skill 全部走本机官方 CLI，不依赖网页浏览器。
+- **`codex-chatgpt-dispatch`**：面向 Codex 调度 ChatGPT 网页版指定档位（如 Pro）或网页生图；本 Skill 使用环境跨宿主调度或直连官方 CLI，不依赖网页浏览器。
 
 ## 目录结构
 
 | 路径 | 用途 |
 | --- | --- |
-| `SKILL.md` | 意图分流、动态路径探测、安全边界、CLI 骨架与默认模型档位 |
-| `references/sessions.md`、`scripts/session.py` | 任务选择、双向按 ID 续接、本机回执和异常恢复 |
+| `SKILL.md` | 调度方式、会话选择、权限与验收、直连 CLI 命令和模型档位 |
+| `references/sessions.md`、`scripts/session.py` | 直连 CLI 的双向续接、本机回执和异常恢复 |
 | `references/cross-review.md` | 异构只读盲审协议（基线冻结、源真相先行、标签与本地裁决） |
 | `references/prose-polish.md` | 上下文感知中文技术润色与理解转写规程（保真润色 / 决策重构双模式与防幻觉反查） |
 | `references/isolated-write.md` | `Antigravity → Codex` 独立 worktree 隔离写、可写根核对与主控验收规程 |
