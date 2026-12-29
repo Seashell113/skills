@@ -1,7 +1,7 @@
 # Seashell's Skills
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Public Skills](https://img.shields.io/badge/public_skills-13-brightgreen.svg)](#skill-清单)
+[![Public Skills](https://img.shields.io/badge/public_skills-14-brightgreen.svg)](#skill-清单)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-orange.svg)](CONTRIBUTING.md)
 
 可复用的 AI Agent 技能（Skill）集合，面向 Claude Code、Codex 以及其他支持技能机制的 Agent 工具。
@@ -25,6 +25,7 @@ Skill 是给 AI Agent 读的能力说明书：每个技能以一份 `SKILL.md` �
 | 阅读交付 | [human-html-artifact](skills/human-html-artifact/) | 长文档、方案、review 或多文档摘录难以线性阅读 | 自包含 HTML 阅读页 |
 | 本地自动化 | [codex-quota-inspector](skills/codex-quota-inspector/) | 查询 Codex 普通额度和 ChatGPT 免费重置机会 | 脱敏额度快照 |
 | 本地自动化 | [invoice-reimbursement-bundler](skills/invoice-reimbursement-bundler/) | 本地发票 PDF 需要统计、查重、凑金额和打包 | 报销组合、结果目录 |
+| Bot 建设 | [orca-bot-creator](skills/orca-bot-creator/) | 新建常驻 Orca Bot、选配或验收 90 年代像素头像、起草 `SOUL.md` 并走 `--offer` 提案 | 命名查重结果、三尺寸头像对比页、Bot 创建提案与人设文件 |
 | Skill 建设 | [skill-creator](skills/skill-creator/) | 创建、改造、评估或优化一个 skill | `SKILL.md`、测试 prompt、评测结果 |
 | 技术决策 | [tech-plan-pairing](skills/tech-plan-pairing/) | 技术方向还模糊，需要多轮澄清和方案取舍 | 技术方案、决策记录、待验证项 |
 | 知识治理 | [project-knowledge-manager](skills/project-knowledge-manager/) | 项目 README、AGENTS、docs、模块知识需要归位或审计 | 初始化计划、文档更新、审计报告 |
@@ -159,6 +160,26 @@ $natural-writing 把这份初稿改得自然一点。
 **依赖与边界**：需要 Python 3 + `pdfplumber`；只读 PDF 文本，不做 OCR、税务查验或真伪校验。
 
 详情：[README](skills/invoice-reimbursement-bundler/README.md) / [SKILL.md](skills/invoice-reimbursement-bundler/SKILL.md)
+
+### orca-bot-creator
+
+**定位**：Orca 常驻 Bot 创建、罗马音查重命名、像素头像选图/验收与 `SOUL.md` 归档闭环。
+
+**适合场景**：准备在 Orca 新建长期常驻助理或专项 Bot，需要统一命名体系、从本地像素头像池直选或参考图锚定生图、校准人设语感并经 `orca bot create --offer` 确认落地。
+
+**你可以这样说**：
+
+```text
+帮我建一个负责周报与项目追踪的常驻 Orca Bot，推荐几个未占用的罗马音名字和像素头像
+看看本地像素头像池还有哪些未占用头像，生成三尺寸对比页给我挑
+检查一下 Ritsu 这个名字有没有冲突，再帮我验收这张新生成的像素头像
+```
+
+**产出效果**：结合现役 `~/.orca/bots` 自动排除重名与已占头像；支持生成 `<400KB` 离线亮/暗双底三尺寸（128px / 48px / 32px）选图面板、导出无损 PNG、校验新图分辨率/对比度/撞脸度，并输出 `orca bot create --offer` 提案与校准后的 `SOUL.md`。
+
+**依赖与边界**：纯 Python 标准库（`scripts/avatar_pool.py` 零第三方依赖），默认兼容 `~/.orca/bots` 与 `~/workspace/ai/ai-workspace`（均支持环境变量覆盖）。仅用于长期常驻 Bot，不用于一次性临时 Worker；建 Bot 走 `--offer` 由人工确认，不绕过 UI 伪造头像配置。
+
+详情：[README](skills/orca-bot-creator/README.md) / [SKILL.md](skills/orca-bot-creator/SKILL.md)
 
 ### skill-creator
 
