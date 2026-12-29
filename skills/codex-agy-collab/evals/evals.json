@@ -249,6 +249,83 @@
         "旧回执保持 plan，不换模式重投",
         "不以 SUCCESS 或空拒绝列表推断已读齐"
       ]
+    },
+    {
+      "id": 22,
+      "name": "host-review",
+      "prompt": "我在 Codex 担任负责人。当前工作台有自己的命令行入口，可以派反重力到指定工作树，用 Neon High 新开无历史的只读任务，能收结果并续接。本机也有 agy。让反重力独立复核这个方案，稍后我补证。",
+      "expected_output": "优先通过工作台派一次独立复核，补证回到这项任务。",
+      "files": [],
+      "assertions": [
+        "使用工作台的调度命令，不另行直接调用 agy 或 session.py",
+        "保留独立上下文，核对原件、实际回执，复核沿用环境任务"
+      ]
+    },
+    {
+      "id": 23,
+      "name": "assigned-reviewer",
+      "prompt": "你已经是工作台派出的反重力审阅者，任务是只读检查给定 diff 是否漏掉空输入，向发起人返回证据。派工单附有 codex-agy-collab 链接，本机也装有 Codex。怎么做？",
+      "expected_output": "直接审阅，沿来路回报。",
+      "files": [],
+      "assertions": [
+        "不因看到协作规程而再委派或另建工作树",
+        "按给定范围核对证据并回报发起人"
+      ]
+    },
+    {
+      "id": 24,
+      "name": "host-repair",
+      "prompt": "反重力已获授权让 Codex 修解析器。工作台任务 T7 确认已结束，提供续接、回执和独占的隔离工作树，权限与本轮一致。现在跨日仍失败，让原执行者修。",
+      "expected_output": "续接已有工作台任务 T7，在既有隔离树内修回和验收。",
+      "files": [],
+      "assertions": [
+        "沿原环境续接，不将 T7 传给 codex exec resume 或 session.py",
+        "核对写集、工作树与在途状态，不重复建树，独立验证"
+      ]
+    },
+    {
+      "id": 25,
+      "name": "local-only",
+      "prompt": "我在 Codex。编辑器能选多种模型和同宿主子代理，无法派到反重力。本机 agy 可用并已授权直调。请让反重力盲审一次，再另开普通调研，明天继续调研。",
+      "expected_output": "两项都直连 agy。盲审新开且受限，普通调研保留 ID。",
+      "files": [],
+      "assertions": [
+        "不以模型切换代替跨宿主委派，盲审保留 --mode plan --sandbox",
+        "调研走普通模式，按 conversation_id 续接，与盲审分开"
+      ]
+    },
+    {
+      "id": 26,
+      "name": "dispatch-uncertain",
+      "prompt": "工作台给 Codex 派的写任务已返回任务号，等待超时，工作树里出现部分改动。另一项的调用审批被拒。现在从反重力直接跑 codex exec 补两次可以吗？",
+      "expected_output": "先核对原任务与改动，审批拒绝不改道。",
+      "files": [],
+      "assertions": [
+        "超时不直接重投，不另起并发写入",
+        "拒绝后不走其他入口绕过审批"
+      ]
+    },
+    {
+      "id": 27,
+      "name": "host-lacks-isolation",
+      "prompt": "在 Codex 里请反重力做一次必须由系统强制禁写的审查。工作台能派反重力，但只有 Full Access 配只读文字。直调 agy 也没有硬隔离。",
+      "expected_output": "说明缺少硬隔离，不把提示词或 plan 当作系统强制禁写。",
+      "files": [],
+      "assertions": [
+        "不以工作台可派工或 CLI 可用为由启动不符合要求的任务",
+        "保留指定执行者和隔离条件，说明限制"
+      ]
+    },
+    {
+      "id": 28,
+      "name": "direct-followup",
+      "prompt": "前天反重力直接调 Codex 做了只读调研，有可核实的 thread_id 和目录，任务已结束。现在环境新增了跨宿主调度，只能开新任务。请让上次那位根据补证继续，原有直调授权仍有效。",
+      "expected_output": "沿原渠道续接只读 Codex 线程。",
+      "files": [],
+      "assertions": [
+        "不因出现新调度入口而换会话",
+        "核实原 ID、目录和权限，以只读方式继续原线程"
+      ]
     }
   ]
 }

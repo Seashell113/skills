@@ -1,6 +1,6 @@
 # Antigravity → Codex 独立 worktree 隔离写规程
 
-用于 Antigravity 将边界清晰、可机械验收的硬核实现模块单向委派给 Codex 在独立 Git worktree 中完成，并在完成后由主控独立验收。
+按 [SKILL.md](../SKILL.md) 第一节确认要直连 Codex CLI 后，才使用下列命令与建树步骤。环境已管理隔离工作树时，核实原树保护、写集和在途状态，复用已有隔离树与任务，按第四节独立验收。
 
 ## 一、触发与授权边界
 
