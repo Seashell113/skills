@@ -20,6 +20,8 @@ description: >
 
 ---
 
+脚本示例均从本技能目录运行。先配置本机资产和 Bot 目录，确认登记快照完整。尖括号和方括号为用法说明，不能原样粘贴到 shell。每次选择新的输出路径，不覆盖旧文件。退出 0 表示命令执行成功，1 表示输入或读写错误，2 表示参数错误或重名，3 表示验图 WARN。仅验图返回的 JSON 和清册的 `--json` 适合程序解析。
+
 ## Step 1 · 建 Bot 准入判断与角色命名
 
 先判断这个需求值不值得建常驻 Bot，避免制造多头负责人和空壳机器人：
@@ -52,10 +54,10 @@ description: >
    ```bash
    python3 scripts/avatar_pool.py --preview-html /tmp/orca-avatar-pool-preview.html
    ```
-   产出 `<400KB` 离线单文件 HTML（支持亮/暗主题切换、按状态/关键词筛选，并列展示 `128px / 48px / 32px` 像素硬边预览）。按角色气质向 owner 推荐 3~4 个未占用编号，请 owner 一眼拍板。
+   在当前资产包上实测约 341 KiB，生成离线单文件 HTML（支持亮/暗主题切换、按状态/关键词筛选，并列展示 `128px / 48px / 32px` 像素硬边预览）。按角色气质向 owner 推荐 3~4 个未占用编号，请 owner 一眼拍板。
 3. **按需导出所选原图 PNG**：
    ```bash
-   python3 scripts/avatar_pool.py --extract-unassigned /tmp/orca-avatar-pick --only <ID，如 v4-16>
+   python3 scripts/avatar_pool.py --extract-unassigned /tmp/orca-avatar-pick --only v4-16
    ```
    导出原始无损 PNG（不修改源资产目录），用于 Step 3 挂载。
 
@@ -76,7 +78,7 @@ description: >
      --crop-square /tmp/orca-avatar-pick/<name>.png \
      --preview-html /tmp/orca-avatar-verify.html
    ```
-   核对输出 JSON：确认为 1:1 正方形、分辨率 ≥ 256px、主体/背景对比度达标、与既有池 MAE ≥ 12（不撞脸），并打开验收卡在暗/亮双底上确认 `48px`、`32px` 仍一眼可辨。
+   仅接收 8 位非交错 PNG，tRNS 请先转 RGBA，透明度会合成到深色底。JSON 的尺寸与正方形状态针对原图，裁切尺寸见 crop_size。裁后单独对成品再执行 --check-image，确认正方形、边长至少 256、对比度和相似度未报警。MAE 是提示，仍须人工判断，并打开验收卡在暗/亮双底上确认 `48px`、`32px` 仍一眼可辨。
 
 ---
 
@@ -111,7 +113,7 @@ description: >
 ## 快速自检清单（交付前核对）
 
 - [ ] 确属长期固定职责，未与 `orca bot list` 现有 Bot 重叠
-- [ ] 已跑 `avatar_pool.py --check-name`，未与现役 5 个 Bot 及 `Christina` 重名
+- [ ] 已跑 `avatar_pool.py --check-name`，未与当前可见 Bot 及 `Christina` 重名
 - [ ] 头像已通过 32px/48px 暗亮双底辨识度检查，且未与现役 Bot 撞图
 - [ ] `SOUL.md` 语感清爽自然（无话剧腔与北方江湖口癖），且已同步快照到 `ai-workspace/system/agents/orca-bots/`
 - [ ] 仅通过 `orca bot create --offer` 提案，未越权修改现有 Bot 或原资产包

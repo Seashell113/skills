@@ -495,20 +495,41 @@ def decode_png_rgb(data: bytes) -> Tuple[int, int, bytearray]:
     width = height = bit_depth = color_type = interlace = 0
     palette: Optional[bytes] = None
     idat_chunks: List[bytes] = []
-    while pos + 8 <= len(data):
+    ended = False
+    while pos + 12 <= len(data):
         length, ctype = struct.unpack(">I4s", data[pos : pos + 8])
+        if pos + 12 + length > len(data):
+            raise ValueError("Truncated PNG chunk")
+        if (pos == 8) != (ctype == b"IHDR"):
+            raise ValueError("Missing or repeated IHDR")
         chunk = data[pos + 8 : pos + 8 + length]
+        crc = struct.unpack_from(">I", data, pos + 8 + length)[0]
+        if zlib.crc32(chunk, zlib.crc32(ctype)) != crc:
+            raise ValueError("PNG CRC mismatch")
         pos += 12 + length
         if ctype == b"IHDR":
             width, height, bit_depth, color_type, _comp, _filt, interlace = struct.unpack(
                 ">IIBBBBB", chunk
             )
+            if not (0 < width <= 8192 and 0 < height <= 8192 and width * height <= 16777216):
+                raise ValueError("Invalid dimensions or image beyond avatar budget")
+            if _comp or _filt:
+                raise ValueError("Unsupported PNG compression/filter")
+        elif ctype == b"tRNS":
+            raise ValueError("Convert PNG with tRNS to 8-bit RGBA first")
         elif ctype == b"PLTE":
+            if not 0 < length <= 768 or length % 3 or idat_chunks or palette is not None:
+                raise ValueError("Invalid PLTE")
             palette = chunk
         elif ctype == b"IDAT":
             idat_chunks.append(chunk)
         elif ctype == b"IEND":
+            ended = length == 0 and pos == len(data)
             break
+        elif not ctype[0] & 32:
+            raise ValueError("Unknown critical PNG chunk")
+    if not ended or not idat_chunks:
+        raise ValueError("Incomplete PNG")
 
     if bit_depth != 8 or interlace != 0:
         raise ValueError(
@@ -520,7 +541,11 @@ def decode_png_rgb(data: bytes) -> Tuple[int, int, bytearray]:
         raise ValueError(f"Unsupported PNG color_type={color_type}")
     bpp = bpp_map[color_type]
     stride = width * bpp
-    raw = zlib.decompress(b"".join(idat_chunks))
+    expected = height * (stride + 1)
+    decoder = zlib.decompressobj()
+    raw = decoder.decompress(b"".join(idat_chunks), expected + 1)
+    if len(raw) != expected or not decoder.eof or decoder.unused_data:
+        raise ValueError("Invalid PNG stream or scanline size")
 
     recon = bytearray(height * stride)
     in_pos = 0
@@ -572,6 +597,8 @@ def decode_png_rgb(data: bytes) -> Tuple[int, int, bytearray]:
     elif color_type == 3:
         if palette is None:
             raise ValueError("Indexed PNG missing PLTE chunk")
+        if max(recon) >= len(palette) // 3:
+            raise ValueError("Invalid palette index")
         for idx, pval in enumerate(recon):
             rgb[idx * 3 : idx * 3 + 3] = palette[pval * 3 : pval * 3 + 3]
     elif color_type == 0:
@@ -593,6 +620,8 @@ def encode_png_rgb(width: int, height: int, rgb: bytes) -> bytes:
         crc = zlib.crc32(ctype + payload) & 0xFFFFFFFF
         return struct.pack(">I", len(payload)) + ctype + payload + struct.pack(">I", crc)
 
+    if width <= 0 or height <= 0 or len(rgb) != width * height * 3:
+        raise ValueError("Invalid RGB buffer")
     raw_rows = bytearray()
     row_bytes = width * 3
     for y in range(height):
@@ -843,8 +872,10 @@ def scan_active_bots(bots_dir: Path) -> List[ActiveBotInfo]:
     for bj in sorted(bots_dir.glob("*/bot.json")):
         try:
             data = json.loads(bj.read_text(encoding="utf-8"))
-        except Exception:
-            continue
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"Cannot verify bot metadata: {bj}") from exc
+        if not isinstance(data, dict):
+            raise ValueError(f"Invalid bot metadata: {bj}")
         bdir = bj.parent
         av_path = bdir / "avatar.png"
         av_sha16 = None
@@ -895,13 +926,15 @@ def match_active_avatars(
 
     for bot in bots:
         if not bot.avatar_path:
+            if bot.avatar_ref.startswith("upload:"):
+                raise ValueError(f"Missing active avatar: {bot.slug}")
             continue
         try:
             raw = Path(bot.avatar_path).read_bytes()
             w, h, rgb = decode_png_rgb(raw)
             bfp = fingerprint_16x16(w, h, rgb)
-        except Exception:
-            continue
+        except (OSError, ValueError, zlib.error, struct.error) as exc:
+            raise ValueError(f"Cannot verify active avatar: {bot.avatar_path}") from exc
         best_item: Optional[AvatarItem] = None
         best_mae = 999.0
         for item, pfp in pool_fps:
@@ -1055,6 +1088,11 @@ def cmd_check_name(
     return 0
 
 
+def write_new(path: Path, data: bytes) -> None:
+    with path.open("xb") as f:
+        f.write(data)
+
+
 def cmd_extract(
     items: List[AvatarItem],
     out_dir: Path,
@@ -1062,24 +1100,28 @@ def cmd_extract(
     include_refs: bool,
     refs: Dict[str, str],
 ) -> int:
-    out_dir.mkdir(parents=True, exist_ok=True)
     selected = items
     if only_ids:
         want = {x.strip().lower() for x in only_ids}
-        selected = [
-            i
-            for i in items
-            if i.id.lower() in want or i.suggested_name.lower() in want
-        ]
+        selected = []
+        for key in sorted(want):
+            matches = [i for i in items if key in (i.id.lower(), i.suggested_name.lower())]
+            if not key or len(matches) != 1 or matches[0].assigned_bot is not None:
+                raise ValueError(f"Unknown, ambiguous or assigned avatar: {key}")
+            if matches[0] not in selected:
+                selected.append(matches[0])
     else:
         selected = [i for i in items if i.assigned_bot is None]
 
+    if not selected or (include_refs and "v4/01-已认可风格参考-v3.png" not in refs):
+        raise ValueError("No matching avatar or requested style reference")
+    out_dir.mkdir(parents=True, exist_ok=True)
     written = []
     for it in selected:
         raw = read_avatar_bytes(it)
         safe_name = f"{it.id}-{it.suggested_name}.png"
         dest = out_dir / safe_name
-        dest.write_bytes(raw)
+        write_new(dest, raw)
         written.append(str(dest))
 
     if include_refs:
@@ -1090,9 +1132,9 @@ def cmd_extract(
             if "!" in loc:
                 zpath, member = loc.split("!", 1)
                 with zipfile.ZipFile(zpath, "r") as zf:
-                    (ref_dir / base).write_bytes(zf.read(member))
+                    write_new(ref_dir / base, zf.read(member))
             else:
-                (ref_dir / base).write_bytes(Path(loc).read_bytes())
+                write_new(ref_dir / base, Path(loc).read_bytes())
 
     print(f"Exported {len(written)} PNG(s) to {out_dir}")
     for w in written:
@@ -1359,7 +1401,7 @@ render();
 </body>
 </html>
 """
-    out_path.write_text(html_doc, encoding="utf-8")
+    write_new(out_path, html_doc.encode("utf-8"))
     kb = out_path.stat().st_size / 1024.0
     print(f"Wrote preview HTML: {out_path} ({kb:.1f} KB, {len(cards)} avatars)")
     return 0
@@ -1378,7 +1420,7 @@ def cmd_check_image(
     raw = img_path.read_bytes()
     w, h, rgb = decode_png_rgb(raw)
     ratio = w / h if h else 0.0
-    is_square = abs(ratio - 1.0) < 0.015
+    is_square = w == h
     min_dim = min(w, h)
 
     # Check visual contrast & similarity against existing pool/bots
@@ -1401,10 +1443,23 @@ def cmd_check_image(
             nearest_mae = m
             nearest_pool = f"{it.id} ({it.suggested_name})"
 
+    nearest_active = None
+    active_mae = float("inf")
+    for bot in bots:
+        if not bot.avatar_path:
+            continue
+        bw, bh, pixels = decode_png_rgb(Path(bot.avatar_path).read_bytes())
+        score = fingerprint_mae(fp, fingerprint_16x16(bw, bh, pixels))
+        if score < active_mae:
+            nearest_active, active_mae = bot.name, score
     issues = []
+    if active_mae < 12.0:
+        issues.append(f"与现役头像 {nearest_active} 相似 (MAE={active_mae:.2f})")
     if not is_square:
         issues.append(f"非 1:1 正方形 ({w}×{h}, ratio={ratio:.3f})，建议用 --crop-square 做居中无拉伸裁切")
-    if min_dim < 128:
+    if not items:
+        issues.append("头像池为空，无法判定相似度")
+    if min_dim < 256:
         issues.append(f"分辨率偏低 ({w}×{h})，建议至少 256×256（参考标准 v4 为 309×309，Orca 上传存储 512×512）")
     if contrast < 18.0:
         issues.append(f"主体与背景平均色差偏低 ({contrast:.1f})，32px 缩略时轮廓可能不够跳出")
@@ -1418,18 +1473,19 @@ def cmd_check_image(
         "is_square": is_square,
         "file_bytes": len(raw),
         "center_border_contrast": round(contrast, 1),
+        "nearest_active_bot": nearest_active,
+        "nearest_active_mae": round(active_mae, 2) if nearest_active else None,
         "nearest_pool_avatar": nearest_pool,
-        "nearest_pool_mae": round(nearest_mae, 2),
+        "nearest_pool_mae": round(nearest_mae, 2) if items else None,
         "status": "PASS" if not issues else "WARN",
         "issues": issues,
     }
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    report["crop_size"] = [cw, ch] if crop_out else None
 
     if crop_out is not None:
         crop_out.parent.mkdir(parents=True, exist_ok=True)
         out_png = encode_png_rgb(cw, ch, bytes(crgb))
-        crop_out.write_bytes(out_png)
-        print(f"Saved centered square PNG: {crop_out} ({cw}×{ch})")
+        write_new(crop_out, out_png)
 
     if verify_html is not None:
         verify_html.parent.mkdir(parents=True, exist_ok=True)
@@ -1446,7 +1502,7 @@ body{{font-family:-apple-system,sans-serif;margin:0;padding:24px;background:#111
 img{{image-rendering:pixelated;border-radius:10px}}
 </style></head><body>
 <h2>像素头像验收卡 · {html.escape(img_path.name)} ({w}×{h} · {report['status']})</h2>
-<p>主体/背景对比度：{contrast:.1f} ｜ 最近既有头像：{html.escape(str(nearest_pool))} (MAE={nearest_mae:.2f})</p>
+<p>主体/背景对比度：{contrast:.1f} ｜ 最近既有头像：{html.escape(str(nearest_pool))} (MAE={report['nearest_pool_mae']})</p>
 <div class="row">
   <div class="box dark">
     <div class="c"><img src="{thumb_src}" width="160" height="160"><span>160px (暗底)</span></div>
@@ -1459,9 +1515,9 @@ img{{image-rendering:pixelated;border-radius:10px}}
     <div class="c"><img src="{thumb_src}" width="32" height="32" style="border-radius:6px"><span>32px</span></div>
   </div>
 </div></body></html>"""
-        verify_html.write_text(card, encoding="utf-8")
-        print(f"Wrote verification card: {verify_html}")
-    return 0
+        write_new(verify_html, card.encode("utf-8"))
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 3 if issues else 0
 
 
 def main() -> int:
@@ -1492,7 +1548,27 @@ def main() -> int:
     ap.add_argument("--query", type=str)
 
     args = ap.parse_args()
+    if args.crop_square and not args.check_image:
+        ap.error("--crop-square requires --check-image")
+    if (args.only is not None or args.include_refs) and not args.extract_unassigned:
+        ap.error("--only/--include-refs require --extract-unassigned")
+    if args.only is not None and not args.only.strip():
+        ap.error("--only cannot be blank")
+    if args.check_name is not None and not args.check_name.strip():
+        ap.error("--check-name cannot be blank")
+    if sum([args.list, args.check_name is not None, args.suggest_names is not None,
+            bool(args.extract_unassigned), bool(args.check_image),
+            bool(args.preview_html and not args.check_image)]) > 1:
+        ap.error("Conflicting actions")
+    if args.check_image and args.preview_html and args.crop_square and (
+        args.preview_html.resolve() == args.crop_square.resolve()
+    ):
+        ap.error("Preview and crop need separate paths")
+    if args.extract_unassigned and any([args.only_unassigned, args.pack, args.no_badge, args.tag, args.query]):
+        ap.error("Use --only for extraction")
 
+    if not args.bots_dir.expanduser().is_dir():
+        raise ValueError("Active bot directory unavailable")
     bots = scan_active_bots(args.bots_dir.expanduser())
     reg_names = scan_registered_agent_names(args.agents_dir.expanduser())
 
@@ -1503,6 +1579,8 @@ def main() -> int:
         return cmd_suggest_names(bots, reg_names, args.suggest_names or None)
 
     items, refs = discover_pool(args.artifact_root.expanduser())
+    if not items and not args.check_image:
+        raise ValueError("No avatars found. Check --artifact-root")
     match_active_avatars(items, bots)
 
     if args.check_image:
@@ -1531,4 +1609,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except (OSError, ValueError, TypeError, struct.error, zlib.error,
+            zipfile.BadZipFile, RuntimeError, EOFError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        raise SystemExit(1)
